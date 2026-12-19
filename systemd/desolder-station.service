@@ -1,0 +1,21 @@
+[Unit]
+Description=Desolder Station web UI and motion controller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=dialout
+WorkingDirectory=/home/pi/desolder_station
+Environment=DESOLDER_ROOT=/home/pi/desolder_station
+# Environment=DESOLDER_TOKEN=change-me
+ExecStart=/home/pi/desolder_station/.venv/bin/desolder-station
+Restart=on-failure
+RestartSec=3
+# Give the app time to lift Z and switch outputs off on shutdown.
+TimeoutStopSec=20
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

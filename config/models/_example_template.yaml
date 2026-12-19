@@ -1,0 +1,62 @@
+# =============================================================================
+# EXAMPLE MODEL FILE - fully commented guide to every field.
+# Copy this file to config/models/<your_model_id>.yaml (files starting with "_" are ignored).
+# Units: millimetres (mm), seconds (s), degrees Celsius (C). Coordinates are floats.
+# =============================================================================
+
+# Unique model id. Letters, digits, '_', '-', '.'. Should equal the file name (without .yaml).
+id: example_model
+# Human readable name shown in the UI dropdown.
+name: Example Headphones
+# Free text notes shown on the Run page.
+notes: Mainboard in left cup
+
+template:
+  # Template plate identifier (written on / engraved in your magnetic plate).
+  id: T-000
+  # Photo or description of how to mount the plate and which magnets to use.
+  description: Plate T-000, magnets A and B
+  # Machine coordinates (after homing) of the template datum point. Set precisely
+  # with Calibrate -> "Set origin"; the calibrated value is stored in data/calibration.json.
+  # z is the tip height when touching the template surface at the datum.
+  origin: {x: 100.0, y: 80.0, z: 12.0}
+
+iron:
+  # Informational only - shown in the preflight checklist. The T12 station is set by hand.
+  setpoint_c: 330         # 100..500
+  tip: T12-BC2
+
+defaults:                 # used by every pad unless the pad overrides it
+  approach_height_mm: 2.0     # hover height above pad contact before the slow final descent (0..20)
+  contact_press_mm: 0.1       # how far below first touch to press (spring-compliant holder) (0..2)
+  dwell_s: 3.0                # contact time per pad
+  retract_after_s: 0.5        # resolder: cooling wait after retract before tension is released
+  touch_pattern: static       # static | circle (small circles while in contact)
+  circle_radius_mm: 0.25      # radius of circle pattern (must be <= safety.pad_approach_radius_mm)
+  tip_clean_every_n_pads: 4   # run tip cleaning after every N pads (0 = never)
+  resolder_hold_wire: true    # resolder: engage tension to hold the wire against the pad
+
+pads:
+  - id: PAD_1                 # unique id: letters, digits, '_', '-', '.'
+    name: Battery +           # display name
+    x: 12.40                  # mm relative to template datum
+    y: 31.15
+    z_contact_offset: 0.0     # added to the model/template contact height
+    action: desolder          # desolder | resolder | both (both = desolder, operator pause, resolder)
+    dwell_s: 4.0              # OPTIONAL per-pad override of defaults.dwell_s
+    wire_pull: tension        # none | tension
+    pull_delay_s: 2.5         # when to engage tension during dwell (must be <= dwell). Default: dwell/2
+    # Further optional per-pad overrides:
+    # approach_height_mm: 2.0
+    # contact_press_mm: 0.1
+    # retract_after_s: 0.5
+    # touch_pattern: circle
+    # clean_after: true       # run the tip cleaner after this pad regardless of the N-pad rule
+    group: battery            # free-form grouping label
+    enabled: true             # disabled pads are skipped unless chosen explicitly
+    notes: Red wire
+
+# Optional explicit order of pads (ids). Listed pads run first in this order,
+# remaining pads follow in list order. Leave empty to use pad list order.
+sequence:
+  - PAD_1

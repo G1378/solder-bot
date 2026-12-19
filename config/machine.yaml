@@ -1,0 +1,63 @@
+# Machine description (NOT model specific). Units are in the field names; all positions are
+# machine coordinates in mm after homing.
+connection:
+  driver: grbl            # grbl | simulator   (FluidNC also uses "grbl")
+  port: /dev/ttyUSB0      # or /dev/ttyACM0, COM3
+  baud: 115200
+  reconnect: true
+axes:
+  x: {min: 0, max: 220}
+  y: {min: 0, max: 220}
+  z: {min: 0, max: 100}
+homing:
+  enabled: true
+  command: $H
+  require_before_run: true
+motion:
+  safe_z: 60              # machine Z for all travel moves
+  travel_feed: 1500       # mm/min XY travel
+  approach_feed: 200      # slow XY fine positioning
+  z_down_feed: 120        # descending to approach height
+  z_contact_feed: 20      # last mm to contact
+  z_up_feed: 300
+  z_rapid_feed: 600       # bulk Z descent from safe_z until z_slow_zone_mm above approach height
+  z_slow_zone_mm: 5.0
+  jog_steps_mm: [0.01, 0.05, 0.1, 0.5, 1, 5, 10]
+parking:
+  iron_park: {x: 10, y: 10, z: 60}
+  tip_cleaner:
+    x: 200
+    y: 20
+    z_dip: 18
+    wipes: 4
+    wipe_travel_mm: 6
+camera:
+  enabled: true
+  device: 0
+  width: 1280
+  height: 720
+  fps: 15
+  # offset of camera optical centre relative to iron tip, mm (tip = camera + offset)
+  tip_offset: {x: 0.0, y: 0.0}
+outputs:                  # arbitrary named G-code or M-code outputs
+  # NOTE: GRBL's M9 switches off BOTH M7 and M8. The driver re-asserts the other output.
+  iron_power: {on: M8, off: M9, enabled: false}
+  fume_fan:   {on: M7, off: M9, enabled: false}
+tension:
+  mode: passive           # passive | spindle_pwm | axis
+  spindle_pwm: {pull_s: 600, release_s: 0}
+  axis: {letter: A, pull_mm: 3.0, release_mm: 0.0, feed: 100}
+safety:
+  require_confirm_checklist: true
+  max_contact_dwell_s: 30
+  max_z_press_below_contact_mm: 0.8
+  status_poll_ms: 150
+  stall_timeout_s: 8
+  pad_approach_radius_mm: 1.0     # XY moves below safe_z are only allowed within this radius of a pad / cleaner
+  low_z_jog_max_mm: 1.0           # manual XY jog below safe_z is limited to this step size
+  iron_idle_warn_s: 300           # warn if iron output is on and machine idle this long
+  iron_idle_off_s: 900            # ...and switch the iron output off after this long
+server:
+  host: 0.0.0.0
+  port: 8000
+  auth_token: null        # optional bearer token (or set env DESOLDER_TOKEN)

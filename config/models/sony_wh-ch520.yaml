@@ -1,0 +1,27 @@
+# PLACEHOLDER COORDINATES - replace with measured values and calibrate before any hot run.
+id: sony_wh-ch520
+name: Sony WH-CH520
+notes: Mainboard in right cup. Pad coordinates are placeholders, NOT measured.
+template:
+  id: T-520
+  description: Plate T-520, magnets A and B (placeholder description)
+  origin: {x: 100.0, y: 80.0, z: 12.0}
+iron:
+  setpoint_c: 320
+  tip: T12-BC2
+defaults:
+  approach_height_mm: 2.0
+  contact_press_mm: 0.1
+  dwell_s: 3.0
+  retract_after_s: 0.5
+  touch_pattern: static
+  circle_radius_mm: 0.25
+  tip_clean_every_n_pads: 4
+  resolder_hold_wire: true
+pads:
+  - {id: BAT_POS, name: Battery +, x: 14.00, y: 28.00, z_contact_offset: 0.0, action: desolder, dwell_s: 4.0, wire_pull: tension, pull_delay_s: 2.5, group: battery, enabled: true, notes: "(placeholder)"}
+  - {id: BAT_NEG, name: Battery -, x: 16.80, y: 28.00, z_contact_offset: 0.0, action: desolder, dwell_s: 4.0, wire_pull: tension, pull_delay_s: 2.5, group: battery, enabled: true, notes: "(placeholder)"}
+  - {id: SPK_R_POS, name: Speaker R +, x: 28.00, y: 12.00, z_contact_offset: 0.0, action: desolder, wire_pull: tension, pull_delay_s: 1.5, group: speaker, enabled: true, notes: "(placeholder)"}
+  - {id: SPK_R_NEG, name: Speaker R -, x: 30.50, y: 12.00, z_contact_offset: 0.0, action: desolder, wire_pull: tension, pull_delay_s: 1.5, group: speaker, enabled: true, notes: "(placeholder)"}
+  - {id: MIC, name: Microphone, x: 9.00, y: 9.50, z_contact_offset: 0.0, action: both, dwell_s: 2.5, wire_pull: none, group: mic, enabled: false, notes: "Disabled by default (placeholder)"}
+sequence: []

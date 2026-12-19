@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desolder Station</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">Desolder Station</div>
+    <span id="b-conn" class="badge">-</span>
+    <span id="b-state" class="badge">-</span>
+    <span id="b-model" class="badge muted">model: -</span>
+    <span id="b-pos" class="pos mono">-</span>
+    <button id="theme" class="btn small" title="Toggle light / dark theme">Theme</button>
+    <button id="estop" class="estop" title="Feed hold + soft reset, motion locked until Unlock">E-STOP</button>
+  </header>
+  <div id="alarm" class="banner danger hidden"></div>
+  <div id="warn" class="banner warn hidden"></div>
+  <div id="wsbanner" class="banner warn hidden">Connection to the station lost. Reconnecting...</div>
+  <nav id="nav">
+    <a href="#/run">Run</a><a href="#/calibrate">Calibrate</a><a href="#/models">Models</a>
+    <a href="#/machine">Machine</a><a href="#/log">Log</a>
+  </nav>
+  <main id="page"></main>
+  <div id="toasts" aria-live="polite"></div>
+  <dialog id="dlg"></dialog>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

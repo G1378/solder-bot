@@ -1,0 +1,34 @@
+# PLACEHOLDER COORDINATES - replace with measured values and calibrate before any hot run.
+id: sony_wh-ch720n
+name: Sony WH-CH720N
+notes: Mainboard in left cup. Pad coordinates are placeholders, NOT measured.
+template:
+  id: T-720
+  description: Plate T-720, magnets A and B (placeholder description)
+  origin: {x: 100.0, y: 80.0, z: 12.0}   # set by calibration (datum teach)
+iron:
+  setpoint_c: 330
+  tip: T12-BC2
+defaults:
+  approach_height_mm: 2.0
+  contact_press_mm: 0.1
+  dwell_s: 3.0
+  retract_after_s: 0.5
+  touch_pattern: static
+  circle_radius_mm: 0.25
+  tip_clean_every_n_pads: 4
+  resolder_hold_wire: true
+pads:
+  - {id: BAT_POS, name: Battery +, x: 12.40, y: 31.15, z_contact_offset: 0.0, action: desolder, dwell_s: 4.0, wire_pull: tension, pull_delay_s: 2.5, group: battery, enabled: true, notes: "Red wire (placeholder)"}
+  - {id: BAT_NEG, name: Battery -, x: 15.20, y: 31.15, z_contact_offset: 0.0, action: desolder, dwell_s: 4.0, wire_pull: tension, pull_delay_s: 2.5, group: battery, enabled: true, notes: "Black wire (placeholder)"}
+  - {id: SPK_L_POS, name: Speaker L +, x: 30.00, y: 10.50, z_contact_offset: 0.0, action: desolder, wire_pull: tension, pull_delay_s: 1.5, group: speaker, enabled: true, notes: "(placeholder)"}
+  - {id: SPK_L_NEG, name: Speaker L -, x: 32.50, y: 10.50, z_contact_offset: 0.0, action: desolder, wire_pull: tension, pull_delay_s: 1.5, group: speaker, enabled: true, notes: "(placeholder)"}
+  - {id: MIC_POS, name: Microphone +, x: 8.00, y: 8.00, z_contact_offset: 0.0, action: desolder, dwell_s: 2.5, wire_pull: none, group: mic, enabled: true, notes: "(placeholder)"}
+  - {id: MIC_NEG, name: Microphone -, x: 10.00, y: 8.00, z_contact_offset: 0.0, action: desolder, dwell_s: 2.5, wire_pull: none, group: mic, enabled: true, notes: "(placeholder)"}
+sequence:
+  - BAT_POS
+  - BAT_NEG
+  - SPK_L_POS
+  - SPK_L_NEG
+  - MIC_POS
+  - MIC_NEG
