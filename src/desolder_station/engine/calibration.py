@@ -137,6 +137,11 @@ class CalibrationStore:
             pad_offsets={k: PadOffset(**v) for k, v in raw.get("pads", {}).items()},
         )
 
+    def machine_limits(self) -> dict[str, float]:
+        """Calibrated usable maximum per axis (machine mm), e.g. {"x": 214.5}. Minimum is always the endstop."""
+        lim = (self.data.get("machine") or {}).get("limits") or {}
+        return {k: float(v) for k, v in lim.items() if k in ("x", "y", "z")}
+
     def tip_offset(self, default: XY) -> XY:
         t = self.data.get("tip_offset")
         return XY(**t) if t else default
@@ -163,6 +168,13 @@ class CalibrationStore:
     def set_tip_offset(self, x: float, y: float) -> dict:
         return self._record(None, "tip_offset", ["tip_offset"], {"x": x, "y": y}, f"Camera tip offset set to X{x:.3f} Y{y:.3f}")
 
+    def set_axis_limit(self, axis: str, value: Optional[float]) -> dict:
+        """Store (or with None clear) the measured maximum travel of one axis."""
+        axis = axis.lower()
+        summary = (f"{axis.upper()} max travel set to {value:.3f}" if value is not None
+                   else f"{axis.upper()} max travel cleared (machine.yaml value is used)")
+        return self._record(None, "axis_limit", ["machine", "limits", axis], value, summary)
+
     def replace_model(self, model_id: str, data: dict) -> dict:
         data = {k: v for k, v in data.items() if k in ("origin", "contact_z", "pads") and v is not None}
         return self._record(model_id, "replace", ["models", model_id], data or None, "Calibration replaced manually")
@@ -175,3 +187,12 @@ class CalibrationStore:
         self._set(entry["path"], copy.deepcopy(entry["before"]))
         self._save()
         return entry
+
+
+def suggest_steps_per_mm(current: float, commanded: float, measured: float) -> dict:
+    """Steps/mm correction from a measured move: new = current * commanded / measured."""
+    if current <= 0 or commanded <= 0 or measured <= 0:
+        raise ValueError("current steps/mm, commanded and measured distance must all be positive")
+    new = current * commanded / measured
+    return {"current": current, "new": round(new, 3), "error_mm": round(measured - commanded, 3),
+            "error_pct": round(100.0 * (measured - commanded) / commanded, 3)}

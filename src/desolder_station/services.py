@@ -11,7 +11,7 @@ from . import __version__
 from .api.ws import Hub
 from .camera.stream import CameraService
 from .config.loader import ConfigError, ConfigStore
-from .config.schema import MachineConfig, XY
+from .config.schema import AxesConfig, AxisLimit, MachineConfig, XY
 from .engine import calibration as calmod
 from .engine.cycle import JobRunner
 from .engine.planner import Plan, plan as build_plan
@@ -43,7 +43,7 @@ class Station:
         self.db = Database(settings.db_path)
         self.cal = calmod.CalibrationStore(settings.calibration_path)
         self.hub = Hub()
-        self.guard = SafetyGuard(self.store.machine)
+        self.guard = SafetyGuard(self.store.machine, axes_fn=self.effective_axes)
         self.iron_watch = IronIdleWatchdog(self.store.machine)
         self.camera = CameraService(self.store.machine.camera)
         self.demo = settings.simulate or self.store.machine.connection.driver == "simulator"
@@ -218,6 +218,88 @@ class Station:
         for n in names:
             self.emit("config_changed", {"kind": "machine" if n == "machine.yaml" else "model", "file": n})
         self.log("info", "config", f"Configuration reloaded ({', '.join(names)})")
+
+    # ------------------------------------------------------------------ machine calibration
+    def effective_axes(self) -> AxesConfig:
+        """machine.yaml axis limits, with the maximum narrowed to any calibrated travel limit."""
+        cfg, cal, out = self.machine.axes, self.cal.machine_limits(), {}
+        for k in "xyz":
+            lim = getattr(cfg, k)
+            mx = cal.get(k)
+            use = mx if mx is not None and lim.min + 1.0 < mx <= lim.max else lim.max
+            out[k] = AxisLimit(min=lim.min, max=use)
+        return AxesConfig(**out)
+
+    def machine_cal_status(self) -> dict:
+        """Is the head in a known position? Travel limits may only be recorded when this says ready."""
+        s = self.controller.status()
+        why: list[str] = []
+        if self.runner.active:
+            why.append("A job is running")
+        if not s.connected:
+            why.append("Controller is not connected")
+        if self.jog_locked:
+            why.append("E-stop is active: press Unlock")
+        if s.connected and s.state == "alarm":
+            why.append("Controller is in alarm: press Unlock")
+        elif s.connected and s.state != "idle":
+            why.append(f"Machine is not idle (state: {s.state})")
+        if s.connected and not s.homed:
+            why.append("Machine is not homed, so the head position is unknown. Press Home first")
+        return {"ready": not why, "reasons": why, "homed": s.homed, "position": s.mpos,
+                "configured": {k: getattr(self.machine.axes, k).model_dump() for k in "xyz"},
+                "calibrated": self.cal.machine_limits(),
+                "effective": {k: getattr(self.effective_axes(), k).model_dump() for k in "xyz"}}
+
+    async def set_axis_limit(self, axis: str, value: Optional[float] = None) -> dict:
+        """Record the head's current position (or `value`) as the maximum of one axis."""
+        axis = axis.lower()
+        if axis not in ("x", "y", "z"):
+            raise StationError(f"Unknown axis '{axis}'", 422)
+        st = self.machine_cal_status()
+        if not st["ready"]:
+            raise StationError("Cannot record a limit: " + "; ".join(st["reasons"]), 409,
+                               "Home the machine and wait until it is idle")
+        v = float(st["position"][axis] if value is None else value)
+        lim = getattr(self.machine.axes, axis)
+        if v <= lim.min + 5.0:
+            raise StationError(f"{axis.upper()} max {v:.2f} is too close to the minimum ({lim.min})", 422,
+                               "Move the head to the far end of the axis first")
+        if v > lim.max + 1e-6:
+            raise StationError(f"{axis.upper()} max {v:.2f} is beyond the configured limit {lim.max}", 422,
+                               "Raise axes." + axis + ".max in machine.yaml only if the frame really allows it")
+        e = self.cal.set_axis_limit(axis, round(v, 3))
+        self.log("info", "calibration", e["summary"])
+        self.emit("config_changed", {"kind": "calibration", "id": None})
+        return e
+
+    async def clear_axis_limit(self, axis: Optional[str] = None) -> list[dict]:
+        self._require_no_job()
+        axes = [axis.lower()] if axis else [k for k in "xyz" if k in self.cal.machine_limits()]
+        out = [self.cal.set_axis_limit(k, None) for k in axes if k in self.cal.machine_limits()]
+        for e in out:
+            self.log("info", "calibration", e["summary"])
+        self.emit("config_changed", {"kind": "calibration", "id": None})
+        return out
+
+    async def measure_move(self, axis: str, distance: float, feed: Optional[float] = None) -> dict:
+        """Move one axis by `distance` mm so the real travel can be measured (steps/mm check)."""
+        self._require_motion_ok()
+        axis = axis.lower()
+        if axis not in ("x", "y", "z"):
+            raise StationError(f"Unknown axis '{axis}'", 422)
+        if abs(distance) > 250:
+            raise StationError("Distance is too large for a measuring move", 422, "Use 250 mm or less")
+        try:
+            self._require_homed()
+            p = dict(self.controller.status().mpos)
+            target = {k: None for k in "xyz"}
+            target[axis] = p[axis] + distance
+            f = feed or (600.0 if axis in "xy" else 300.0)
+            await self._checked_move(target["x"], target["y"], target["z"], f)
+            return {"from": p[axis], "to": target[axis], "axis": axis, "distance": distance}
+        except (MotionError, SafetyError) as exc:
+            raise self._wrap(exc)
 
     # ------------------------------------------------------------------ guards
     def _require_no_job(self) -> None:
@@ -491,7 +573,8 @@ class Station:
             "camera_tip_offset": self.tip_offset().model_dump(),
             "jog_steps_mm": mc.motion.jog_steps_mm,
             "safe_z": mc.motion.safe_z,
-            "limits": {k: getattr(mc.axes, k).model_dump() for k in "xyz"},
+            "limits": {k: getattr(self.effective_axes(), k).model_dump() for k in "xyz"},
+            "calibrated_limits": self.cal.machine_limits(),
             "outputs": {n: o.model_dump() for n, o in mc.outputs.items()},
             "tension_mode": mc.tension.mode,
             "auth_required": bool(self.settings.token or mc.server.auth_token),

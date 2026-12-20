@@ -50,3 +50,15 @@ Both outputs are `enabled: false` in machine.yaml until you have tested them.
 ## Back to GRBL
 Set `driver: grbl`, `homing.command: $H`, the GRBL output codes (`M8`/`M7`/`M9`) and `tension.mode: passive`
 in machine.yaml.
+
+## Axes page: known position, 3D cube, travel limits
+* **Known position.** The Axes page shows whether the head position is known. It is known only when the
+  controller is connected, idle and homed. Home puts the head on the min endstops, which defines zero.
+* **3D cube.** Drag the blue point (X/Y on the floor, or switch to Z/height), then press Go. The head lifts to safe Z,
+  travels, then lowers. By default the cube never commands the tip below safe Z; "Allow low Z" asks for confirmation.
+  The cube is also on the Calibrate page. It is greyed out until the machine is homed.
+* **Travel limits.** There are no max endstops, so the far end of each axis is a software limit that you record:
+  home, move to the farthest safe point, press Record. The guard then refuses any move or jog past it. Values are
+  stored in `data/calibration.json`, shown in the calibration history and can be undone. They can only narrow
+  `axes` in machine.yaml, never widen it. Marlin's own limits (`X_BED_SIZE`, `Y_BED_SIZE`, `Z_MAX_POS`) stay as built.
+* **Steps/mm check.** Command a known distance, measure the real move, and the page works out the corrected value.
