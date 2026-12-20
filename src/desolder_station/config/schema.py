@@ -41,7 +41,7 @@ class AxisLimit(_Base):
 
 # ----------------------------------------------------------------------------- machine
 class ConnectionConfig(_Base):
-    driver: Literal["grbl", "simulator"] = "grbl"
+    driver: Literal["grbl", "marlin", "simulator"] = "grbl"
     port: str = "/dev/ttyUSB0"
     baud: int = Field(115200, gt=0)
     reconnect: bool = True

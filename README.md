@@ -1,7 +1,7 @@
 # Desolder Station
 
 Web-controlled 3-axis machine (repurposed Geeetech A10 frame) that desolders and resolders wires on headphone
-mainboards. Python 3.11+, FastAPI + WebSockets, GRBL 1.1 / FluidNC over USB serial, SQLite history, plain
+mainboards. Python 3.11+, FastAPI + WebSockets, GRBL 1.1 / FluidNC or Marlin (GT2560 / Geeetech A10 board, see docs/MARLIN_GT2560.md) over USB serial, SQLite history, plain
 HTML/CSS/JS front-end (no npm, no build step). **Not a 3D printer setup**: no Marlin/Klipper/Moonraker, no heater, no extrusion.
 
 > **Safety first.** A hot iron and moving axes. Do the first runs with the iron **removed or cold**, using

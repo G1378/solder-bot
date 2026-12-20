@@ -208,8 +208,11 @@ async def test_estop_latency_and_lock(ready):
 
 async def test_tension_and_output_helpers(ready):
     st = ready
-    st.store.machine.outputs["iron_power"].enabled = True
-    st.store.machine.outputs["fume_fan"].enabled = True
+    # This test covers the GRBL M7/M8/M9 quirk, so set the GRBL output codes explicitly
+    # (the shipped machine.yaml uses the Marlin codes).
+    for name, on in (("iron_power", "M8"), ("fume_fan", "M7")):
+        o = st.store.machine.outputs[name]
+        o.on, o.off, o.enabled = on, "M9", True
     st.controller.update_config(st.store.machine)
     await st.set_output("iron_power", True)
     await st.set_output("fume_fan", True)
