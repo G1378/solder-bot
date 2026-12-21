@@ -72,6 +72,13 @@ class DrillCycleBody(BaseModel):
     model_config = {"json_schema_extra": {"examples": [{"depth_mm": 1.0, "speed_pct": 60}]}}
 
 
+class LocalBody(BaseModel):
+    port: Optional[str] = Field(None, description="Serial port, e.g. COM4 or /dev/ttyUSB0")
+    drill_enabled: Optional[bool] = None
+    drill_mode: Optional[Literal["spindle_pwm", "axis"]] = None
+    model_config = {"json_schema_extra": {"examples": [{"port": "COM4"}, {"drill_enabled": True}]}}
+
+
 class DemoBody(BaseModel):
     enabled: bool
 
@@ -173,6 +180,11 @@ def build_router(station: Station) -> APIRouter:
     async def demo(body: DemoBody) -> dict:
         await station.set_demo(body.enabled)
         return {"demo": station.demo}
+
+    @r.post("/api/local-settings", tags=[TAG_MACHINE], dependencies=dep,
+            summary="Save per-machine overrides (serial port, drill on/off+mode) in data/local.json")
+    async def local_settings(body: LocalBody) -> dict:
+        return {"local": await station.set_local(body.port, body.drill_enabled, body.drill_mode)}
 
     @r.get("/api/ports", tags=[TAG_MACHINE], dependencies=dep, summary="List serial ports")
     async def ports() -> list[dict]:

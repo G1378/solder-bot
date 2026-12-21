@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "desolder-station"
-version = "1.0.0"
+version = "1.2.0"
 description = "Web-controlled 3-axis desolder/resolder station for headphone mainboards (GRBL/FluidNC)"
 readme = "README.md"
 requires-python = ">=3.11"

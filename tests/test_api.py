@@ -144,3 +144,19 @@ def test_drill_endpoints(client):
     assert client.get("/api/state").json()["machine"]["drill_on"] is True
     assert client.post("/api/drill/stop").status_code == 200
     assert client.get("/api/state").json()["drill"]["enabled"] is True
+
+
+def test_local_settings_override_and_build_info(client, settings):
+    st = client.get("/api/state").json()
+    assert st["build"]["version"] and "package_path" in st["build"] and st["connection"]["port"]
+    assert st["drill"]["enabled"] is False
+    r = client.post("/api/local-settings", json={"drill_enabled": True, "port": "COM4"})
+    assert r.status_code == 200
+    st = client.get("/api/state").json()
+    assert st["drill"]["enabled"] is True and st["connection"]["port"] == "COM4" and st["connection"]["overridden"]
+    assert (settings.data_dir / "local.json").exists()
+    # survives a config reload / re-extracted machine.yaml
+    mc = client.get("/api/machine").json()["yaml"]
+    assert client.put("/api/machine", json={"yaml": mc}).status_code == 200
+    st = client.get("/api/state").json()
+    assert st["connection"]["port"] == "COM4" and st["drill"]["enabled"] is True

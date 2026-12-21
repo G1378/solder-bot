@@ -4,7 +4,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+import json
+import os
 from collections import deque
+from pathlib import Path
 from typing import Any, Optional
 
 from . import __version__
@@ -39,6 +42,11 @@ class Station:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.store = ConfigStore(settings.config_dir)  # type: ignore[arg-type]
+        self.local_path = settings.data_dir / "local.json"  # type: ignore[operator]
+        self.local: dict = self._load_local()
+        self.file_port: str = self.store.machine.connection.port
+        self._override_obj: Any = None
+        self.apply_local()
         self.db = Database(settings.db_path)
         self.cal = calmod.CalibrationStore(settings.calibration_path)
         self.hub = Hub()
@@ -60,6 +68,46 @@ class Station:
         self._stopping = False
         self._drill_timer: Optional[asyncio.Task] = None
         self._drilling = False
+
+    # ------------------------------------------------------------------ local settings (survive re-extracting the zip)
+    def _load_local(self) -> dict:
+        try:
+            return json.loads(self.local_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def apply_local(self) -> None:
+        """Overlay data/local.json (port, drill) on the loaded machine config."""
+        m = self.store.machine
+        if m is not self._override_obj:
+            self.file_port = m.connection.port
+            self._override_obj = m
+        if self.local.get("port"):
+            m.connection.port = self.local["port"]
+        if "drill_enabled" in self.local:
+            m.drill.enabled = bool(self.local["drill_enabled"])
+        if self.local.get("drill_mode") in ("spindle_pwm", "axis"):
+            m.drill.mode = self.local["drill_mode"]
+
+    async def set_local(self, port: Optional[str] = None, drill_enabled: Optional[bool] = None,
+                        drill_mode: Optional[str] = None) -> dict:
+        """Persist per-machine overrides in data/local.json (never overwritten by new releases)."""
+        self._require_no_job()
+        old_port = self.machine.connection.port
+        if port is not None:
+            self.local["port"] = port.strip()
+        if drill_enabled is not None:
+            self.local["drill_enabled"] = drill_enabled
+        if drill_mode is not None:
+            self.local["drill_mode"] = drill_mode
+        tmp = self.local_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.local, indent=2), encoding="utf-8")
+        os.replace(tmp, self.local_path)
+        self.apply_local()
+        self.log("info", "config", f"Local settings saved: {self.local}")
+        await self.apply_machine_config(reconnect=self.machine.connection.port != old_port)
+        self.emit("snapshot", self.snapshot())
+        return self.local
 
     # ------------------------------------------------------------------ basics
     @property
@@ -202,6 +250,7 @@ class Station:
         self.emit("snapshot", self.snapshot())
 
     async def apply_machine_config(self, reconnect: bool = False) -> None:
+        self.apply_local()
         m = self.machine
         self.guard.update(m)
         self.iron_watch.machine = m
@@ -541,12 +590,35 @@ class Station:
                 self.warnings.pop("iron_idle", None)
                 self.emit("snapshot", self.snapshot())
 
+    _ports_cache: tuple[float, list[str]] = (0.0, [])
+
+    def _ports(self) -> list[str]:
+        now = time.monotonic()
+        if now - self._ports_cache[0] < 3.0:
+            return self._ports_cache[1]
+        self._ports_cache = (now, self._scan_ports())
+        return self._ports_cache[1]
+
+    @staticmethod
+    def _scan_ports() -> list[str]:
+        try:
+            from serial.tools import list_ports
+            return [p.device for p in list_ports.comports()]
+        except Exception:
+            return []
+
     # ------------------------------------------------------------------ snapshot
     def snapshot(self) -> dict:
         """Everything the UI needs after a (re)load; also pushed on websocket connect."""
         mc = self.machine
         return {
             "version": __version__,
+            "build": {"version": __version__, "package_path": str(Path(__file__).resolve().parent),
+                      "config_dir": str(self.settings.config_dir), "data_dir": str(self.settings.data_dir),
+                      "features": ["drill", "axes-page", "local-settings"]},
+            "connection": {"port": mc.connection.port, "baud": mc.connection.baud, "driver": mc.connection.driver,
+                           "file_port": self.file_port, "overridden": bool(self.local.get("port")),
+                           "available_ports": self._ports()},
             "machine": self.controller.status().to_dict(),
             "driver": "simulator" if isinstance(self.controller, SimulatorController) else "grbl",
             "demo": self.demo,

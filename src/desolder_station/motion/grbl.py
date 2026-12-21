@@ -186,6 +186,7 @@ class GrblController(MotionController):
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._wlock = threading.Lock()
         self._cmd_lock = asyncio.Lock()
+        self._connect_lock = asyncio.Lock()
         self._pending: Optional[asyncio.Future] = None
         self._collect: list[str] = []
         self._banner: Optional[asyncio.Event] = None
@@ -233,23 +234,68 @@ class GrblController(MotionController):
             self._handle_disconnect(f"Serial error: {reason}")
 
     # ------------------------------------------------------------ connection
+    @staticmethod
+    def available_ports() -> list[str]:
+        try:
+            from serial.tools import list_ports
+            return [p.device for p in list_ports.comports()]
+        except Exception:
+            return []
+
+    def _friendly(self, exc: Exception) -> MotionError:
+        """Translate low-level failures into a message + suggested fix."""
+        if isinstance(exc, MotionError):
+            return exc
+        port = self.machine.connection.port
+        text = str(exc)
+        low = text.lower()
+        avail = self.available_ports()
+        seen = f" Detected ports: {', '.join(avail)}." if avail else " No serial ports were detected at all."
+        if isinstance(exc, (ImportError, AttributeError)) and "serial" in low:
+            return MotionError(f"The pyserial package is missing or shadowed: {text}",
+                               "Run: pip uninstall serial && pip install --force-reinstall pyserial")
+        if "access is denied" in low or "permission" in low or "errno 13" in low or "busy" in low or "resource" in low:
+            return MotionError(f"Cannot open {port}: the port is busy or access was denied ({text}).",
+                               "Only one program can use a COM port: close the Arduino IDE / serial monitor / other copies of this app "
+                               "(check Task Manager for python.exe), unplug and re-plug the USB cable, then press Connect." + seen)
+        if "could not open port" in low or "no such file" in low or "cannot find" in low or "filenotfound" in low or isinstance(exc, FileNotFoundError):
+            return MotionError(f"Port {port} was not found ({text}).",
+                               f"Pick the right port on the Machine page (Use port).{seen}")
+        return MotionError(f"Could not connect to {port}: {text}",
+                           "Check the port, baud rate and USB cable." + seen)
+
     async def connect(self) -> None:
         if self._state.connected:
             return
         self._loop = asyncio.get_running_loop()
         self._want = True
-        try:
-            await self._open_and_init()
-        except Exception as exc:
-            self._cleanup_port()
-            self._apply(state="disconnected", connected=False, last_error=str(exc))
-            self._emit("connection", {"connected": False, "reason": str(exc)})
-            if self.machine.connection.reconnect:
-                self._start_reconnect()
-            if isinstance(exc, MotionError):
-                raise
-            raise MotionError(f"Could not connect to {self.machine.connection.port}: {exc}",
-                              "Check the port name, USB cable and that you are in the 'dialout' group") from exc
+        # A manual connect always wins over the background reconnect loop (Windows allows one opener only).
+        if self._reconnect_task and not self._reconnect_task.done() and self._reconnect_task is not asyncio.current_task():
+            self._reconnect_task.cancel()
+            try:
+                await self._reconnect_task
+            except BaseException:
+                pass
+        async with self._connect_lock:
+            if self._state.connected:
+                return
+            try:
+                await self._open_and_init()
+            except Exception as exc:
+                err = self._friendly(exc)
+                await self._teardown(err.message)
+                log.error("Connect failed: %s", err.message)
+                if self.machine.connection.reconnect:
+                    self._start_reconnect()
+                raise err from exc
+
+    async def _teardown(self, reason: str) -> None:
+        """Close the port and leave the driver in a clean 'disconnected' state."""
+        if self._poll_task and not self._poll_task.done():
+            self._poll_task.cancel()
+        self._cleanup_port()
+        self._apply(state="disconnected", connected=False, homed=False, last_error=reason)
+        self._emit("connection", {"connected": False, "reason": reason})
 
     async def _open_and_init(self) -> None:
         import serial  # imported lazily so tests run without hardware
@@ -257,19 +303,36 @@ class GrblController(MotionController):
         c = self.machine.connection
         loop = asyncio.get_running_loop()
         ser = await loop.run_in_executor(
-            None, lambda: serial.Serial(c.port, c.baud, timeout=0.1, write_timeout=2))
+            None, lambda: serial.Serial(c.port.strip(), c.baud, timeout=0.1, write_timeout=2))
+        try:
+            ser.reset_input_buffer()
+        except Exception:
+            pass
         self._ser = ser
         self._stop_evt = threading.Event()
         self._banner = asyncio.Event()
         self._thread = threading.Thread(target=self._reader, args=(ser, self._stop_evt, loop),
                                         name="grbl-reader", daemon=True)
         self._thread.start()
-        await asyncio.sleep(0.3)
-        self._write_rt(b"\x18")  # soft reset: forces the start-up banner
-        try:
-            await asyncio.wait_for(self._banner.wait(), 6.0)
-        except asyncio.TimeoutError:
-            raise MotionError("No GRBL banner received", "Check baud rate and that GRBL/FluidNC firmware is flashed")
+        # Arduino boards reset when the port opens (bootloader ~2 s). Keep nudging with a soft reset until
+        # *anything* GRBL-like answers, so slow boots and boards that do not auto-reset both work.
+        deadline = loop.time() + 12.0
+        next_reset = loop.time() + 0.3
+        while not self._banner.is_set():
+            now = loop.time()
+            if now > deadline:
+                raise MotionError(f"No answer from the board on {c.port} at {c.baud} baud",
+                                  "Check the baud rate (GRBL default 115200), that GRBL/FluidNC firmware is flashed, "
+                                  "the USB cable, and that no other program is using the port. "
+                                  "Run: python -m desolder_station.diagnose " + c.port)
+            if now >= next_reset:
+                self._write_rt(b"\x18")
+                next_reset = now + 1.5
+            try:
+                await asyncio.wait_for(self._banner.wait(), 0.2)
+            except asyncio.TimeoutError:
+                pass
+        await asyncio.sleep(0.15)
         self._apply(connected=True, state="idle", last_error=None)
         if self._poll_task is None or self._poll_task.done():
             self._poll_task = asyncio.create_task(self._poll(), name="grbl-poll")
@@ -313,13 +376,19 @@ class GrblController(MotionController):
         delay = 1.0
         while self._want and not self._state.connected:
             await asyncio.sleep(delay)
-            try:
-                await self._open_and_init()
-                return
-            except Exception as exc:
-                log.debug("Reconnect failed: %s", exc)
-                self._cleanup_port()
-                delay = min(delay * 2, 15.0)
+            async with self._connect_lock:
+                if self._state.connected or not self._want:
+                    return
+                try:
+                    await self._open_and_init()
+                    return
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    err = self._friendly(exc)
+                    log.warning("Reconnect failed: %s", err.message)
+                    await self._teardown(err.message)
+                    delay = min(delay * 2, 15.0)
 
     async def disconnect(self) -> None:
         self._want = False
@@ -341,6 +410,9 @@ class GrblController(MotionController):
 
     # ------------------------------------------------------------ line handling
     def _on_line(self, line: str) -> None:
+        if self._banner is not None and not self._banner.is_set() and (
+                line.startswith(("<", "ok", "error:", "ALARM:", "Grbl", "[MSG:", "[VER:", "$"))):
+            self._banner.set()
         st = parse_status(line)
         if st is not None:
             self._handle_status(st, line)

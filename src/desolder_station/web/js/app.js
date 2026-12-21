@@ -3,12 +3,13 @@ import { api, auth, post, safe } from "./api.js";
 import { $, h, num, store, toast, confirmDialog, choiceDialog, inputDialog } from "./ui.js";
 import * as ws from "./ws.js";
 import * as run from "./pages/run.js";
+import * as axes from "./pages/axes.js";
 import * as calibrate from "./pages/calibrate.js";
 import * as models from "./pages/models.js";
 import * as machine from "./pages/machine.js";
 import * as logpage from "./pages/log.js";
 
-const pages = { run, calibrate, models, machine, log: logpage };
+const pages = { run, axes, calibrate, models, machine, log: logpage };
 let unmount = null, current = "", shownPrompt = null;
 
 // ------------------------------------------------------------------ theme
@@ -35,6 +36,9 @@ function renderTop(s) {
   c.className = "badge " + (m.connected ? (s.snap?.demo ? "warn" : "ok") : "danger");
   st.textContent = (m.state || "-").toUpperCase() + (m.homed ? " | homed" : " | not homed");
   st.className = "badge " + (m.state === "alarm" ? "danger" : m.state === "idle" ? "ok" : m.state === "disconnected" ? "muted" : "warn");
+  const bld = s.snap?.build;
+  $("#b-ver").textContent = bld ? "v" + bld.version : "v-";
+  $("#b-ver").title = bld ? `Running from: ${bld.package_path}\nConfig: ${bld.config_dir}\nData: ${bld.data_dir}\nFeatures: ${bld.features.join(", ")}` : "";
   $("#b-model").textContent = "model: " + (s.snap?.active_model || "-");
   const p = m.mpos || {}, w = m.wpos || {};
   $("#b-pos").textContent = `M X${num(p.x)} Y${num(p.y)} Z${num(p.z)}  |  W X${num(w.x)} Y${num(w.y)} Z${num(w.z)}  F${num(m.feed, 0)}`;

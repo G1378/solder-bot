@@ -73,11 +73,21 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     web = settings.web_dir
 
+    nocache = {"Cache-Control": "no-store"}
+
+    class NoCacheStatic(StaticFiles):
+        """Static files that browsers must always re-fetch (so UI updates show up immediately)."""
+
+        async def get_response(self, path, scope):  # type: ignore[override]
+            resp = await super().get_response(path, scope)
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
-        return FileResponse(web / "index.html")
+        return FileResponse(web / "index.html", headers=nocache)
 
-    app.mount("/static", StaticFiles(directory=str(web)), name="static")
+    app.mount("/static", NoCacheStatic(directory=str(web)), name="static")
     return app
 
 
@@ -88,12 +98,17 @@ def cli() -> None:
     ap = argparse.ArgumentParser(description="Desolder Station")
     ap.add_argument("--simulate", action="store_true", help="use the built-in simulator instead of real hardware")
     ap.add_argument("--sim-speed", type=float, default=1.0, help="simulator speed multiplier (default 1)")
+    ap.add_argument("--list-ports", action="store_true", help="list serial ports and exit")
     ap.add_argument("--host")
     ap.add_argument("--port", type=int)
     ap.add_argument("--root", help="project root containing config/ and data/")
     ap.add_argument("--config-dir")
     ap.add_argument("--data-dir")
     a = ap.parse_args()
+    if a.list_ports:
+        from .diagnose import list_ports
+        list_ports()
+        return
     kw = {k: v for k, v in dict(root=a.root, config_dir=a.config_dir, data_dir=a.data_dir).items() if v}
     settings = Settings(simulate=a.simulate, sim_speed=a.sim_speed, **kw)
     app = create_app(settings)

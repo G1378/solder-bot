@@ -19,17 +19,21 @@ export async function mount(root) {
   const dDur = h("input", { type: "number", value: 5, min: 0.5, step: 0.5, style: { width: "90px" } });
   const dDepth = h("input", { type: "number", value: 1, min: 0.1, step: 0.1, style: { width: "90px" } });
   const dStatus = h("div", { class: "big" }), dInfo = h("div", { class: "muted" });
+  const dEnable = h("button", { class: "btn primary", onclick: () => safe(() => post("/api/local-settings", { drill_enabled: true }), "Drill enabled") }, "Enable drill");
+  const dMode = h("select", { onchange: () => safe(() => post("/api/local-settings", { drill_mode: dMode.value }), "Drill mode saved") },
+    h("option", { value: "spindle_pwm" }, "Mode: spindle PWM (M3 S / M5)"), h("option", { value: "axis" }, "Mode: spare axis jog (FluidNC / 4-axis)"));
+  const connInfo = h("div", { class: "muted" }), buildInfo = h("div", { class: "muted mono", style: { fontSize: "12px", wordBreak: "break-all" } });
   const b = (label, cls, fn) => h("button", { class: "btn " + cls, onclick: fn }, label);
 
   root.append(h("div", { class: "grid cols2" },
-    h("div", { class: "card" }, h("h3", {}, "Connection"), status,
+    h("div", { class: "card" }, h("h3", {}, "Connection"), status, connInfo,
       h("div", { class: "row" }, h("label", {}, "Serial port", portSel), b("Use port", "", usePort), b("Refresh ports", "", loadPorts)),
       h("div", { class: "row" }, b("Connect", "primary", () => safe(() => post("/api/connection/connect"), "Connected")), b("Disconnect", "", () => safe(() => post("/api/connection/disconnect"))),
         b("Reconnect", "", async () => { await safe(() => post("/api/connection/disconnect")); await safe(() => post("/api/connection/connect"), "Connected"); })),
       h("div", { class: "row" }, b("Home", "primary", () => safe(() => post("/api/motion/home"), "Homed")), b("Unlock ($X)", "", () => safe(() => post("/api/motion/unlock"), "Unlocked")),
         b("Soft reset", "", () => safe(() => post("/api/motion/reset")))),
-      h("label", { class: "check" }, demoChk, "Demo mode (use the built-in simulator instead of hardware)")),
-    h("div", { class: "card" }, h("h3", {}, "Drill (filament pusher motor)"), dStatus, dInfo,
+      h("label", { class: "check" }, demoChk, "Demo mode (use the built-in simulator instead of hardware)"), buildInfo),
+    h("div", { class: "card" }, h("h3", {}, "Drill (filament pusher motor)"), dStatus, dInfo, h("div", { class: "row" }, dEnable, dMode),
       h("div", { class: "row" }, h("label", {}, "Speed", h("div", { class: "row" }, dSpeed, dSpeedOut)), h("label", {}, "Spin time s", dDur)),
       h("div", { class: "row" }, b("Spin", "primary", () => safe(() => post("/api/drill/start", { speed_pct: +dSpeed.value, duration_s: +dDur.value }))),
         b("STOP drill", "danger", () => safe(() => post("/api/drill/stop")))),
@@ -60,22 +64,28 @@ export async function mount(root) {
         onclick: () => safe(() => post("/api/outputs/" + n, { on: !on })) }, `${n}: ${on ? "ON" : "OFF"}${o.enabled ? "" : " (disabled)"}`);
     }));
     const dr = s.drill || {};
+    dEnable.classList.toggle("hidden", !!dr.enabled);
+    if (dr.mode) dMode.value = dr.mode;
+    const cn = s.connection || {}, bl = s.build || {};
+    connInfo.textContent = `Port ${cn.port || "-"} @ ${cn.baud || "-"} baud` + (cn.overridden ? ` (saved override; machine.yaml says ${cn.file_port})` : "")
+      + (m.connected ? "" : m.last_error ? `  |  LAST ERROR: ${m.last_error}` : "");
+    buildInfo.textContent = `Build v${bl.version || "?"} | code: ${bl.package_path || "?"} | config: ${bl.config_dir || "?"}`;
     dStatus.textContent = !dr.enabled ? "Drill disabled" : m.drill_on ? `SPINNING at ${m.drill_speed || 0}%` : "Stopped";
     dStatus.className = "big " + (m.drill_on ? "err-t" : "");
-    dInfo.textContent = dr.enabled ? `Mode ${dr.mode} | max run ${dr.max_run_s}s | max depth ${dr.max_depth_mm} mm` : "Set drill.enabled: true in machine.yaml (see README: Drill)";
+    dInfo.textContent = dr.enabled ? `Mode ${dr.mode} | max run ${dr.max_run_s}s | max depth ${dr.max_depth_mm} mm` : "Press Enable drill (saved in data/local.json)";
     const tm = root.querySelector("#tmode"); if (tm) tm.textContent = "Tension mode: " + (s.tension_mode || "-") + (s.tension_mode === "passive" ? " (buttons do nothing in passive mode)" : "");
     setWarn.replaceChildren(...((m.settings_warnings) || []).map((w) => h("div", {}, "Warning: " + w)));
   }
   async function loadPorts() {
     const ports = await api("/api/ports");
-    const cfg = (await api("/api/machine")).config.connection.port;
+    const cfg = store.s.snap?.connection?.port || (await api("/api/machine")).config.connection.port;
+    const cfg0 = store.s.snap?.connection?.port;
     const opts = ports.map((p) => h("option", { value: p.device, selected: p.device === cfg }, `${p.device} ${p.description || ""}`));
     if (!ports.some((p) => p.device === cfg)) opts.unshift(h("option", { value: cfg, selected: true }, cfg + " (configured, not detected)"));
     portSel.replaceChildren(...opts);
   }
   async function usePort() {
-    const r = await api("/api/machine"); r.config.connection.port = portSel.value;
-    if (await safe(() => put("/api/machine", { config: r.config }), "Port saved; reconnecting")) loadYaml();
+    await safe(() => post("/api/local-settings", { port: portSel.value }), "Port saved (data/local.json); reconnecting");
   }
   async function loadYaml() { yamlText = (await api("/api/machine")).yaml; ta.value = yamlText; errBox.replaceChildren(); store.set({ dirty: false }); }
   async function saveYaml() {

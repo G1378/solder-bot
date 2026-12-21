@@ -75,11 +75,11 @@ limited to `low_z_jog_max_mm`); jobs refused unless connected, homed (if require
 (`iron_idle_warn_s`, `iron_idle_off_s`); shutdown lifts Z and switches outputs off.
 
 ## Drill (filament pusher motor)
-The spare extruder ("filament pusher") motor can be used as a drill. Enable it in `machine.yaml` (`drill.enabled: true`) and pick how it is driven:
+The spare extruder ("filament pusher") motor can be used as a drill. Press **Enable drill** on the Axes or Machine page (saved in `data/local.json`; or set `drill.enabled: true` in `machine.yaml`) and pick how it is driven:
 * `mode: spindle_pwm` (default): the motor driver / ESC is fed by the spindle output; the app sends `M3 S<n>` (speed 1..100 % maps to `min_s..max_s`) and `M5`.
 * `mode: axis`: the motor sits on a spare axis (`axis.letter`, needs FluidNC or a 4-axis GRBL build). Spinning is a long relative jog at `max_feed x speed %`, cancelled instantly with the jog-cancel byte.
 
-On the Machine page: **Spin** (speed + time, auto-stops, never longer than `drill.max_run_s`), **STOP drill** (works any time, also during a job),
+On the **Axes** page (jog + drill; the drill is also on the Machine page): **Spin** (speed + time, auto-stops, never longer than `drill.max_run_s`), **STOP drill** (works any time, also during a job),
 and **Drill here** (plunge `depth_mm` below the current Z, retract, stop; limited by `drill.max_depth_mm`, `plunge_feed`, `retract_feed`).
 Touch the surface first (Calibrate) because depth is relative to the current Z. API: `POST /api/drill/start|stop|cycle`.
 E-stop, alarms, job aborts and shutdown all stop the drill. Spin and drill-here are refused while a job runs; the drill is not part of planned jobs.
@@ -143,6 +143,15 @@ journalctl -u desolder-station -f
 `Authorization: Bearer <token>`; WebSocket and camera URLs use `?token=`. Trusted LAN only: traffic is not encrypted.
 
 ## Troubleshooting
+**Port will not connect (e.g. Windows `COM4`)** - work through this in order:
+1. Hover the version badge in the top bar: it shows which copy of the code, config folder and data folder are *really* running. If the path is not the folder you just unzipped,
+   you are running an old install (`pip install .` makes a frozen copy). Fix: `pip uninstall desolder-station`, then `pip install -e ".[dev]"` inside the new folder.
+2. Run `python -m desolder_station.diagnose COM4` (or `desolder-station --list-ports`). It lists ports, opens the port and prints what the board answers.
+3. Machine page -> pick the port in the list -> **Use port**. This is saved in `data/local.json`, so unzipping a new release over the old folder can no longer reset it to `/dev/ttyUSB0`.
+4. `Access is denied` / "busy": only one program can open a COM port. Close the Arduino IDE / serial monitor and any other copy of this app (Task Manager -> python.exe), re-plug the USB cable, press Connect.
+5. "No answer from the board": check the baud rate (115200), that GRBL is flashed, the USB cable and the CH340/FTDI driver. Real boards reset on open and take ~2 s; the app waits up to 12 s.
+6. The Machine page shows the last connection error in plain words with a suggested fix.
+
 | Symptom | Cause / fix |
 |---|---|
 | `Permission denied: /dev/ttyUSB0` | Add the user to `dialout`, log in again |
