@@ -1,7 +1,7 @@
 # Desolder Station
 
 Web-controlled 3-axis machine (repurposed Geeetech A10 frame) that desolders and resolders wires on headphone
-mainboards. Python 3.11+, FastAPI + WebSockets, GRBL 1.1 / FluidNC or Marlin (GT2560 / Geeetech A10 board, see docs/MARLIN_GT2560.md) over USB serial, SQLite history, plain
+mainboards. Python 3.11+, FastAPI + WebSockets, GRBL 1.1 / FluidNC over USB serial, SQLite history, plain
 HTML/CSS/JS front-end (no npm, no build step). **Not a 3D printer setup**: no Marlin/Klipper/Moonraker, no heater, no extrusion.
 
 > **Safety first.** A hot iron and moving axes. Do the first runs with the iron **removed or cold**, using
@@ -73,6 +73,17 @@ XY travel only at/above `safe_z` (except within `pad_approach_radius_mm` of a pa
 limited to `low_z_jog_max_mm`); jobs refused unless connected, homed (if required), no alarm, model valid, checklist done; one job at a time and
 **no motion commands while a job runs** except pause/abort/E-stop; E-stop locks motion until *Unlock*; iron-idle warning and automatic off
 (`iron_idle_warn_s`, `iron_idle_off_s`); shutdown lifts Z and switches outputs off.
+
+## Drill (filament pusher motor)
+The spare extruder ("filament pusher") motor can be used as a drill. Enable it in `machine.yaml` (`drill.enabled: true`) and pick how it is driven:
+* `mode: spindle_pwm` (default): the motor driver / ESC is fed by the spindle output; the app sends `M3 S<n>` (speed 1..100 % maps to `min_s..max_s`) and `M5`.
+* `mode: axis`: the motor sits on a spare axis (`axis.letter`, needs FluidNC or a 4-axis GRBL build). Spinning is a long relative jog at `max_feed x speed %`, cancelled instantly with the jog-cancel byte.
+
+On the Machine page: **Spin** (speed + time, auto-stops, never longer than `drill.max_run_s`), **STOP drill** (works any time, also during a job),
+and **Drill here** (plunge `depth_mm` below the current Z, retract, stop; limited by `drill.max_depth_mm`, `plunge_feed`, `retract_feed`).
+Touch the surface first (Calibrate) because depth is relative to the current Z. API: `POST /api/drill/start|stop|cycle`.
+E-stop, alarms, job aborts and shutdown all stop the drill. Spin and drill-here are refused while a job runs; the drill is not part of planned jobs.
+Never spin the drill with the iron hot and in the way, and clamp the board.
 
 ## Hardware wiring overview
 ```
@@ -151,6 +162,7 @@ journalctl -u desolder-station -f
 * Vision-based pad detection (OpenCV fiducials / template matching) to correct template placement automatically.
 * Solder/flux feeder for non-pre-tinned work.
 * Automatic iron temperature control via a T12 controller with a serial interface (temperature is set by hand and shown in the checklist).
+* The drill is manual (Spin / Drill here); it is not part of the planned job steps.
 * Raw-YAML and form tabs on the Models page cannot be edited at the same time (save first); machine.yaml is edited as raw YAML.
 * The G-code console bypasses the safety guard (disabled while a job runs).
 * No TLS; designed for a trusted LAN.

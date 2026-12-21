@@ -421,6 +421,7 @@ class JobRunner:
 
     async def _outputs_off(self) -> None:
         c = self.st.controller
+        await c.drill_stop()
         for n, o in self.st.machine.outputs.items():
             if o.enabled:
                 try:

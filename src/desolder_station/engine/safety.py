@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Optional
 
-from ..config.schema import AxesConfig, MachineConfig
+from ..config.schema import MachineConfig
 from ..motion.base import MachineState
 
 EPS = 1e-6
@@ -30,14 +30,8 @@ class MoveContext:
 class SafetyGuard:
     """Validates every target before it reaches the controller."""
 
-    def __init__(self, machine: MachineConfig, axes_fn: Optional[Callable[[], AxesConfig]] = None) -> None:
+    def __init__(self, machine: MachineConfig) -> None:
         self.machine = machine
-        self._axes_fn = axes_fn
-
-    @property
-    def axes(self) -> AxesConfig:
-        """Axis limits in force: machine.yaml, narrowed by any calibrated travel limits."""
-        return self._axes_fn() if self._axes_fn else self.machine.axes
 
     def update(self, machine: MachineConfig) -> None:
         self.machine = machine
@@ -45,7 +39,7 @@ class SafetyGuard:
     def check_move(self, start: tuple[float, float, float], target: dict, ctx: Optional[MoveContext] = None) -> None:
         """Raise SafetyError unless moving from `start` to `target` ({x,y,z} optional keys) is allowed."""
         ctx = ctx or MoveContext()
-        ax, m, s = self.axes, self.machine.motion, self.machine.safety
+        ax, m, s = self.machine.axes, self.machine.motion, self.machine.safety
         tx = start[0] if target.get("x") is None else target["x"]
         ty = start[1] if target.get("y") is None else target["y"]
         tz = start[2] if target.get("z") is None else target["z"]
@@ -79,7 +73,7 @@ class SafetyGuard:
         if not any(abs(step - s) < 1e-9 for s in steps):
             raise SafetyError(f"Jog step {step} is not one of {steps}")
         d = math.copysign(min(abs(distance), step), distance)
-        lim = getattr(self.axes, axis)
+        lim = getattr(self.machine.axes, axis)
         cur = start["xyz".index(axis)]
         if not (lim.min - EPS <= cur + d <= lim.max + EPS):
             raise SafetyError(f"Jog would leave the {axis.upper()} axis range [{lim.min}, {lim.max}]")

@@ -242,3 +242,37 @@
 2026-12-20 22:14:31,113 INFO    desolder_station.motion.marlin: Connected to COM4 (Marlin 1.1.8 (Github))
 2026-12-20 22:14:31,113 INFO    desolder_station.services: [controller] Connected
 2026-12-20 22:14:35,552 INFO    desolder_station.services: [controller] echo:SD init fail
+2026-12-20 22:17:46,008 INFO    desolder_station.camera.stream: opencv-python-headless is not installed (pip install '.[camera]')
+2026-12-20 22:17:47,128 INFO    desolder_station.services: [controller] echo: External Reset
+2026-12-20 22:17:47,155 INFO    desolder_station.services: [controller] echo: Last Updated: 2017-12-25 12:00 | Author: solder-bot (Geeetech A10 base)
+2026-12-20 22:17:47,174 INFO    desolder_station.services: [controller] echo:Compiled: Dec 20 2026
+2026-12-20 22:17:47,189 INFO    desolder_station.services: [controller] echo: Free Memory: 3161  PlannerBufferBytes: 1232
+2026-12-20 22:17:47,202 INFO    desolder_station.services: [controller] echo:V11 stored settings retrieved (614 bytes; crc 34177)
+2026-12-20 22:17:47,215 INFO    desolder_station.services: [controller] echo:poweroff stored settings retrieved (44 bytes; crc 12003)
+2026-12-20 22:17:47,227 INFO    desolder_station.services: [controller] echo:  G21    ; Units in mm
+2026-12-20 22:17:47,240 INFO    desolder_station.services: [controller] echo:  M149 C ; Units in Celsius
+2026-12-20 22:17:47,252 INFO    desolder_station.services: [controller] echo:Filament settings: Disabled
+2026-12-20 22:17:47,265 INFO    desolder_station.services: [controller] echo:  M200 D1.75
+2026-12-20 22:17:47,277 INFO    desolder_station.services: [controller] echo:  M200 D0
+2026-12-20 22:17:47,290 INFO    desolder_station.services: [controller] echo:Steps per unit:
+2026-12-20 22:17:47,303 INFO    desolder_station.services: [controller] echo:  M92 X80.30 Y80.30 Z400.00 E93.00
+2026-12-20 22:17:47,315 INFO    desolder_station.services: [controller] echo:Maximum feedrates (units/s):
+2026-12-20 22:17:47,328 INFO    desolder_station.services: [controller] echo:  M203 X300.00 Y300.00 Z20.00 E25.00
+2026-12-20 22:17:47,341 INFO    desolder_station.services: [controller] echo:Maximum Acceleration (units/s2):
+2026-12-20 22:17:47,354 INFO    desolder_station.services: [controller] echo:  M201 X3000 Y3000 Z50 E3000
+2026-12-20 22:17:47,366 INFO    desolder_station.services: [controller] echo:Acceleration (units/s2): P<print_accel> R<retract_accel> T<travel_accel>
+2026-12-20 22:17:47,379 INFO    desolder_station.services: [controller] echo:  M204 P1000.00 R2000.00 T1000.00
+2026-12-20 22:17:47,392 INFO    desolder_station.services: [controller] echo:Advanced: S<min_feedrate> T<min_travel_feedrate> B<min_segment_time_us> X<max_xy_jerk> Z<max_z_jerk> E<max_e_jerk>
+2026-12-20 22:17:47,405 INFO    desolder_station.services: [controller] echo:  M205 S0.00 T0.00 B20000 X20.00 Y20.00 Z0.40 E5.00
+2026-12-20 22:17:47,418 INFO    desolder_station.services: [controller] echo:Material heatup parameters:
+2026-12-20 22:17:47,431 INFO    desolder_station.services: [controller] echo:  M145 S0 H190 B60 F0
+2026-12-20 22:17:47,444 INFO    desolder_station.services: [controller] echo:  M145 S1 H240 B90 F0
+2026-12-20 22:17:47,456 INFO    desolder_station.services: [controller] echo:PID settings:
+2026-12-20 22:17:47,469 INFO    desolder_station.services: [controller] echo:  M301 P25.22 I2.68 D59.39
+2026-12-20 22:17:47,483 INFO    desolder_station.services: [controller] echo:  M304 P182.46 I35.92 D231.70
+2026-12-20 22:17:49,792 INFO    desolder_station.motion.marlin: Connected to COM4 (Marlin 1.1.8 (Github))
+2026-12-20 22:17:49,793 INFO    desolder_station.services: [controller] Connected
+2026-12-20 22:17:54,227 INFO    desolder_station.services: [controller] echo:SD init fail
+2026-12-20 22:18:21,888 INFO    desolder_station.services: [calibration] Origin set to X0.000 Y0.000 Z12.000
+2026-12-20 22:18:33,322 ERROR   desolder_station.motion.grbl: Controller disconnected: Serial error: GetOverlappedResult failed (PermissionError(13, 'Access is denied.', None, 5))
+2026-12-20 22:18:33,323 WARNING desolder_station.services: [controller] Disconnected: Serial error: GetOverlappedResult failed (PermissionError(13, 'Access is denied.', None, 5))

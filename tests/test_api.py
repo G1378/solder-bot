@@ -132,3 +132,15 @@ def test_websocket_snapshot_and_events(client):
 
 def test_camera_absent_is_503(client):
     assert client.get("/camera/snapshot").status_code == 503
+
+
+def test_drill_endpoints(client):
+    client.post("/api/motion/unlock")
+    assert client.post("/api/drill/start", json={"duration_s": 1}).status_code == 409  # disabled
+    m = client.get("/api/machine").json()["yaml"].replace("drill:                    # drill driven by the spare filament-pusher (extruder) motor\n  enabled: false", "drill:\n  enabled: true")
+    assert client.put("/api/machine", json={"yaml": m}).status_code == 200
+    r = client.post("/api/drill/start", json={"speed_pct": 40, "duration_s": 2})
+    assert r.status_code == 200 and r.json()["speed_pct"] == 40
+    assert client.get("/api/state").json()["machine"]["drill_on"] is True
+    assert client.post("/api/drill/stop").status_code == 200
+    assert client.get("/api/state").json()["drill"]["enabled"] is True

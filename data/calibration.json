@@ -1,5 +1,33 @@
 {
-  "models": {},
-  "history": [],
-  "next_id": 2
+  "tip_offset": null,
+  "models": {
+    "sony_wh-ch520": {
+      "origin": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 12.0
+      }
+    }
+  },
+  "history": [
+    {
+      "id": 2,
+      "ts": "2026-12-20T22:18:21+00:00",
+      "model_id": "sony_wh-ch520",
+      "kind": "origin",
+      "path": [
+        "models",
+        "sony_wh-ch520",
+        "origin"
+      ],
+      "before": null,
+      "after": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 12.0
+      },
+      "summary": "Origin set to X0.000 Y0.000 Z12.000"
+    }
+  ],
+  "next_id": 3
 }

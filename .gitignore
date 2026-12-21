@@ -1,0 +1,23 @@
+# logs and runtime data
+data/*.log
+data/*.log.*
+*.log
+data/*.sqlite3
+data/*.sqlite3-*
+# config backups written by the app
+config/*.bak
+config/models/*.bak
+config/models/*.deleted.bak
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+# editors / OS
+.vscode/
+.idea/
+.DS_Store

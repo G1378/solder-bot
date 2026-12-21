@@ -23,28 +23,6 @@ class YamlOrData(BaseModel):
     model_config = {"json_schema_extra": {"examples": [{"yaml": "id: my_model\nname: My model\n..."}]}}
 
 
-class AxisLimitBody(BaseModel):
-    axis: Literal["x", "y", "z", "X", "Y", "Z"]
-    value: Optional[float] = Field(None, description="Max in machine mm; omitted = the head's current position")
-
-
-class ClearLimitBody(BaseModel):
-    axis: Optional[Literal["x", "y", "z", "X", "Y", "Z"]] = None
-
-
-class MeasureMoveBody(BaseModel):
-    axis: Literal["x", "y", "z", "X", "Y", "Z"]
-    distance: float
-    feed: Optional[float] = None
-
-
-class StepsCheckBody(BaseModel):
-    axis: Literal["x", "y", "z", "X", "Y", "Z"]
-    commanded: float = Field(gt=0, description="Distance the machine was told to move, mm")
-    measured: float = Field(gt=0, description="Distance it really moved, mm")
-    current_steps_per_mm: float = Field(gt=0)
-
-
 class MachinePut(BaseModel):
     yaml: Optional[str] = None
     config: Optional[dict] = None
@@ -80,6 +58,18 @@ class ConsoleBody(BaseModel):
 class SettingBody(BaseModel):
     value: str
     confirm: bool = False
+
+
+class DrillStartBody(BaseModel):
+    speed_pct: Optional[float] = Field(None, ge=1, le=100, description="1..100; default drill.default_speed_pct")
+    duration_s: float = Field(5.0, gt=0, description="Clamped to drill.max_run_s")
+    model_config = {"json_schema_extra": {"examples": [{"speed_pct": 50, "duration_s": 5}]}}
+
+
+class DrillCycleBody(BaseModel):
+    depth_mm: float = Field(gt=0)
+    speed_pct: Optional[float] = Field(None, ge=1, le=100)
+    model_config = {"json_schema_extra": {"examples": [{"depth_mm": 1.0, "speed_pct": 60}]}}
 
 
 class DemoBody(BaseModel):
@@ -241,6 +231,19 @@ def build_router(station: Station) -> APIRouter:
         await station.set_output(name, body.on)
         return {"ok": True, "outputs": station.controller.status().outputs}
 
+    @r.post("/api/drill/start", tags=[TAG_MOTION], dependencies=dep, summary="Spin the drill (filament pusher motor) for a limited time")
+    async def drill_start(body: DrillStartBody) -> dict:
+        return await station.drill_start(body.speed_pct, body.duration_s)
+
+    @r.post("/api/drill/stop", tags=[TAG_MOTION], dependencies=dep, summary="Stop the drill (always allowed)")
+    async def drill_stop() -> dict:
+        await station.drill_stop()
+        return {"ok": True}
+
+    @r.post("/api/drill/cycle", tags=[TAG_MOTION], dependencies=dep, summary="Drill here: plunge by depth_mm below the current Z, retract, stop")
+    async def drill_cycle(body: DrillCycleBody) -> dict:
+        return await station.drill_cycle(body.depth_mm, body.speed_pct)
+
     @r.post("/api/tension/{action}", tags=[TAG_MOTION], dependencies=dep)
     async def tension(action: Literal["engage", "release"]) -> dict:
         await station.tension(action == "engage")
@@ -352,39 +355,6 @@ def build_router(station: Station) -> APIRouter:
         station.log("info", "calibration", f"Undid: {e['summary']}")
         station.emit("config_changed", {"kind": "calibration", "id": e["model_id"]})
         return {"undone": e}
-
-    # Machine-level calibration. These routes must stay above /api/calibration/{model_id}.
-    @r.get("/api/calibration/machine/status", tags=[TAG_CAL], dependencies=dep,
-           summary="Is the head in a known position? Plus configured, calibrated and effective axis limits")
-    async def machine_cal_status() -> dict:
-        return station.machine_cal_status()
-
-    @r.post("/api/calibration/machine/limit", tags=[TAG_CAL], dependencies=dep,
-            summary="Record the head's current position as the max travel of one axis (needs homed + idle)")
-    async def machine_cal_limit(body: AxisLimitBody) -> dict:
-        e = await station.set_axis_limit(body.axis, body.value)
-        return {"entry": e, "status": station.machine_cal_status()}
-
-    @r.post("/api/calibration/machine/limit/clear", tags=[TAG_CAL], dependencies=dep,
-            summary="Forget the calibrated max of one axis (or all) and use machine.yaml again")
-    async def machine_cal_clear(body: ClearLimitBody) -> dict:
-        await station.clear_axis_limit(body.axis)
-        return {"status": station.machine_cal_status()}
-
-    @r.post("/api/calibration/machine/measure-move", tags=[TAG_CAL], dependencies=dep,
-            summary="Move one axis by a distance so the real travel can be measured")
-    async def machine_cal_measure(body: MeasureMoveBody) -> dict:
-        return await station.measure_move(body.axis, body.distance, body.feed)
-
-    @r.post("/api/calibration/machine/steps-check", tags=[TAG_CAL], dependencies=dep,
-            summary="Steps/mm correction from commanded vs measured distance (no motion)")
-    async def machine_cal_steps(body: StepsCheckBody) -> dict:
-        from ..engine.calibration import suggest_steps_per_mm
-        r_ = suggest_steps_per_mm(body.current_steps_per_mm, body.commanded, body.measured)
-        ax = body.axis.upper()
-        r_["firmware_line"] = f"DEFAULT_AXIS_STEPS_PER_UNIT: set the {ax} value to {r_['new']}"
-        r_["temporary_gcode"] = f"M92 {ax}{r_['new']}"
-        return r_
 
     @r.get("/api/calibration/{model_id}", tags=[TAG_CAL], dependencies=dep)
     async def get_cal(model_id: str) -> dict:

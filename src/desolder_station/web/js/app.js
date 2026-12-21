@@ -4,12 +4,11 @@ import { $, h, num, store, toast, confirmDialog, choiceDialog, inputDialog } fro
 import * as ws from "./ws.js";
 import * as run from "./pages/run.js";
 import * as calibrate from "./pages/calibrate.js";
-import * as axes from "./pages/axes.js";
 import * as models from "./pages/models.js";
 import * as machine from "./pages/machine.js";
 import * as logpage from "./pages/log.js";
 
-const pages = { run, calibrate, axes, models, machine, log: logpage };
+const pages = { run, calibrate, models, machine, log: logpage };
 let unmount = null, current = "", shownPrompt = null;
 
 // ------------------------------------------------------------------ theme

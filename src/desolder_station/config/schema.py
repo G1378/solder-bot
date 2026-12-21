@@ -41,7 +41,7 @@ class AxisLimit(_Base):
 
 # ----------------------------------------------------------------------------- machine
 class ConnectionConfig(_Base):
-    driver: Literal["grbl", "marlin", "simulator"] = "grbl"
+    driver: Literal["grbl", "simulator"] = "grbl"
     port: str = "/dev/ttyUSB0"
     baud: int = Field(115200, gt=0)
     reconnect: bool = True
@@ -124,6 +124,32 @@ class TensionConfig(_Base):
     axis: AxisTension = Field(default_factory=AxisTension)
 
 
+class DrillSpindle(_Base):
+    on_code: str = "M3"          # spin command, sent as "<on_code> S<value>"
+    off_code: str = "M5"
+    min_s: int = Field(0, ge=0)
+    max_s: int = Field(1000, gt=0)
+
+
+class DrillAxis(_Base):
+    letter: str = Field("A", pattern=r"^[A-Za-z]$")   # spare axis the filament-pusher motor is wired to
+    max_feed: float = Field(600.0, gt=0)              # axis units/min at 100 % speed
+    reverse: bool = False
+
+
+class DrillConfig(_Base):
+    """Drill driven by the spare (filament pusher / extruder) motor."""
+    enabled: bool = False
+    mode: Literal["spindle_pwm", "axis"] = "spindle_pwm"
+    spindle_pwm: DrillSpindle = Field(default_factory=DrillSpindle)
+    axis: DrillAxis = Field(default_factory=DrillAxis)
+    default_speed_pct: float = Field(50, ge=1, le=100)
+    max_run_s: float = Field(30, gt=0, le=600)         # hard limit for any single spin
+    max_depth_mm: float = Field(3.0, gt=0, le=20)      # deepest plunge allowed by "Drill here"
+    plunge_feed: float = Field(10.0, gt=0, le=500)
+    retract_feed: float = Field(100.0, gt=0, le=2000)
+
+
 class SafetyConfig(_Base):
     require_confirm_checklist: bool = True
     max_contact_dwell_s: float = Field(30, gt=0, le=600)
@@ -158,6 +184,7 @@ class MachineConfig(_Base):
     camera: CameraConfig = Field(default_factory=CameraConfig)
     outputs: dict[str, OutputConfig] = Field(default_factory=dict)
     tension: TensionConfig = Field(default_factory=TensionConfig)
+    drill: DrillConfig = Field(default_factory=DrillConfig)
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
 

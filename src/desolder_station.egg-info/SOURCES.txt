@@ -27,6 +27,7 @@ src/desolder_station/motion/__init__.py
 src/desolder_station/motion/base.py
 src/desolder_station/motion/gcode.py
 src/desolder_station/motion/grbl.py
+src/desolder_station/motion/marlin.py
 src/desolder_station/motion/simulator.py
 src/desolder_station/storage/__init__.py
 src/desolder_station/storage/db.py
@@ -34,8 +35,10 @@ src/desolder_station/web/index.html
 src/desolder_station/web/css/app.css
 src/desolder_station/web/js/api.js
 src/desolder_station/web/js/app.js
+src/desolder_station/web/js/cube.js
 src/desolder_station/web/js/ui.js
 src/desolder_station/web/js/ws.js
+src/desolder_station/web/js/pages/axes.js
 src/desolder_station/web/js/pages/calibrate.js
 src/desolder_station/web/js/pages/log.js
 src/desolder_station/web/js/pages/machine.js
@@ -44,5 +47,7 @@ src/desolder_station/web/js/pages/run.js
 tests/test_api.py
 tests/test_cycle_sim.py
 tests/test_grbl_parser.py
+tests/test_machine_cal.py
+tests/test_marlin_driver.py
 tests/test_planner.py
 tests/test_safety.py

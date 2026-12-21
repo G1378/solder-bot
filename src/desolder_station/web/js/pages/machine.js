@@ -14,6 +14,11 @@ export async function mount(root) {
   const editChk = h("input", { type: "checkbox", onchange: async (e) => {
     if (e.target.checked && !(await confirmDialog("Edit GRBL settings", "Wrong values can make the machine move incorrectly or ignore limits. Continue?", "Unlock editing", true))) { e.target.checked = false; return; }
     editSettings = e.target.checked; renderSettings(); } });
+  const dSpeed = h("input", { type: "range", min: 1, max: 100, value: 50 }), dSpeedOut = h("span", { class: "mono" }, "50 %");
+  dSpeed.oninput = () => { dSpeedOut.textContent = dSpeed.value + " %"; };
+  const dDur = h("input", { type: "number", value: 5, min: 0.5, step: 0.5, style: { width: "90px" } });
+  const dDepth = h("input", { type: "number", value: 1, min: 0.1, step: 0.1, style: { width: "90px" } });
+  const dStatus = h("div", { class: "big" }), dInfo = h("div", { class: "muted" });
   const b = (label, cls, fn) => h("button", { class: "btn " + cls, onclick: fn }, label);
 
   root.append(h("div", { class: "grid cols2" },
@@ -24,6 +29,13 @@ export async function mount(root) {
       h("div", { class: "row" }, b("Home", "primary", () => safe(() => post("/api/motion/home"), "Homed")), b("Unlock ($X)", "", () => safe(() => post("/api/motion/unlock"), "Unlocked")),
         b("Soft reset", "", () => safe(() => post("/api/motion/reset")))),
       h("label", { class: "check" }, demoChk, "Demo mode (use the built-in simulator instead of hardware)")),
+    h("div", { class: "card" }, h("h3", {}, "Drill (filament pusher motor)"), dStatus, dInfo,
+      h("div", { class: "row" }, h("label", {}, "Speed", h("div", { class: "row" }, dSpeed, dSpeedOut)), h("label", {}, "Spin time s", dDur)),
+      h("div", { class: "row" }, b("Spin", "primary", () => safe(() => post("/api/drill/start", { speed_pct: +dSpeed.value, duration_s: +dDur.value }))),
+        b("STOP drill", "danger", () => safe(() => post("/api/drill/stop")))),
+      h("div", { class: "row" }, h("label", {}, "Depth mm", dDepth),
+        b("Drill here (plunge, retract)", "", async () => { if (await confirmDialog("Drill here", `Plunge ${dDepth.value} mm below the current Z at the current X/Y with the drill running?`, "Drill")) safe(() => post("/api/drill/cycle", { depth_mm: +dDepth.value, speed_pct: +dSpeed.value }), "Drill cycle done"); })),
+      h("div", { class: "muted" }, "Position the bit over the spot and touch the surface (Calibrate page) before using Drill here: depth is measured from the current Z.")),
     h("div", { class: "card" }, h("h3", {}, "Outputs & tension"), outBox,
       h("div", { class: "row" }, b("Tension: engage", "", () => safe(() => post("/api/tension/engage"))), b("Tension: release", "", () => safe(() => post("/api/tension/release")))),
       h("div", { class: "muted", id: "tmode" }))),
@@ -47,6 +59,10 @@ export async function mount(root) {
       return h("button", { class: "btn" + (on ? " ok" : ""), disabled: !o.enabled, title: o.enabled ? "" : "Disabled in machine.yaml (enabled: false)",
         onclick: () => safe(() => post("/api/outputs/" + n, { on: !on })) }, `${n}: ${on ? "ON" : "OFF"}${o.enabled ? "" : " (disabled)"}`);
     }));
+    const dr = s.drill || {};
+    dStatus.textContent = !dr.enabled ? "Drill disabled" : m.drill_on ? `SPINNING at ${m.drill_speed || 0}%` : "Stopped";
+    dStatus.className = "big " + (m.drill_on ? "err-t" : "");
+    dInfo.textContent = dr.enabled ? `Mode ${dr.mode} | max run ${dr.max_run_s}s | max depth ${dr.max_depth_mm} mm` : "Set drill.enabled: true in machine.yaml (see README: Drill)";
     const tm = root.querySelector("#tmode"); if (tm) tm.textContent = "Tension mode: " + (s.tension_mode || "-") + (s.tension_mode === "passive" ? " (buttons do nothing in passive mode)" : "");
     setWarn.replaceChildren(...((m.settings_warnings) || []).map((w) => h("div", {}, "Warning: " + w)));
   }

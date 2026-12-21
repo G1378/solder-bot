@@ -58,6 +58,8 @@ class MachineState:
     homed: bool = False
     outputs: dict[str, bool] = field(default_factory=dict)
     tension_engaged: bool = False
+    drill_on: bool = False
+    drill_speed: float = 0.0
     settings_warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -103,11 +105,11 @@ class MotionController(abc.ABC):
     def _apply(self, **kw: Any) -> None:
         """Update state fields and emit state / position events when something changed."""
         s = self._state
-        before = (s.state, s.connected, s.homed, dict(s.outputs), s.last_error, tuple(s.settings_warnings), s.tension_engaged)
+        before = (s.state, s.connected, s.homed, dict(s.outputs), s.last_error, tuple(s.settings_warnings), s.tension_engaged, s.drill_on)
         pos_before = (dict(s.mpos), s.feed)
         for k, v in kw.items():
             setattr(s, k, v)
-        after = (s.state, s.connected, s.homed, dict(s.outputs), s.last_error, tuple(s.settings_warnings), s.tension_engaged)
+        after = (s.state, s.connected, s.homed, dict(s.outputs), s.last_error, tuple(s.settings_warnings), s.tension_engaged, s.drill_on)
         if before != after:
             self._emit("state", s.to_dict())
         elif (dict(s.mpos), s.feed) != pos_before:
@@ -191,6 +193,48 @@ class MotionController(abc.ABC):
         outs = dict(self._state.outputs)
         outs[name] = bool(on)
         self._apply(outputs=outs)
+
+    # ------------------------------------------------------------ drill (filament pusher motor)
+    def drill_lines(self, speed_pct: float, duration_s: float) -> list[str]:
+        """G-code that starts the drill at `speed_pct` (1..100) for at most `duration_s`."""
+        d = self.machine.drill
+        if not d.enabled:
+            raise MotionError("Drill is disabled in machine.yaml", "Set drill.enabled: true and choose the drill mode")
+        pct = max(1.0, min(100.0, float(speed_pct)))
+        if d.mode == "spindle_pwm":
+            s = round(d.spindle_pwm.min_s + (d.spindle_pwm.max_s - d.spindle_pwm.min_s) * pct / 100.0)
+            return [gcode.spindle_cmd(d.spindle_pwm.on_code, s)]
+        feed = d.axis.max_feed * pct / 100.0
+        dist = feed / 60.0 * duration_s * (-1 if d.axis.reverse else 1)
+        return [gcode.axis_jog(d.axis.letter, dist, feed)]
+
+    async def drill_start(self, speed_pct: float, duration_s: float) -> float:
+        """Start spinning. Returns the (clamped) duration. Axis mode stops by itself after that time."""
+        d = self.machine.drill
+        duration = max(0.1, min(float(duration_s), d.max_run_s))
+        for line in self.drill_lines(speed_pct, duration):
+            await self._exec_line(line, wait=False)
+        self._apply(drill_on=True, drill_speed=max(1.0, min(100.0, float(speed_pct))))
+        return duration
+
+    async def drill_stop(self) -> None:
+        """Stop spinning (always safe to call; never raises)."""
+        d = self.machine.drill
+        if not d.enabled:
+            return
+        try:
+            if self._state.connected:
+                if d.mode == "spindle_pwm":
+                    await self._exec_line(d.spindle_pwm.off_code, wait=False)
+                else:
+                    await self.jog_cancel()
+        except MotionError:
+            pass  # in an alarm GRBL has already stopped the spindle
+        self._apply(drill_on=False, drill_speed=0.0)
+
+    def drill_force_off(self) -> None:
+        """Mark the drill as stopped without talking to the controller (after a reset / E-stop)."""
+        self._apply(drill_on=False, drill_speed=0.0)
 
     def tension_lines(self, engage: bool) -> list[str]:
         t = self.machine.tension

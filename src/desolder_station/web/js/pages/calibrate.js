@@ -2,7 +2,6 @@
 import { api, post, safe, tokenQuery } from "../api.js";
 import { h, num, store, toast, confirmDialog } from "../ui.js";
 import { on } from "../ws.js";
-import { mountCube } from "../cube.js";
 
 export async function mount(root) {
   const snap = store.s.snap || {};
@@ -51,9 +50,6 @@ export async function mount(root) {
       h("div", { class: "row" }, h("button", { class: "btn", onclick: undo }, "Undo last change")),
       h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["When (UTC)", "Model", "Change"].map((x) => h("th", {}, x)))), histBody))));
   img.src = "/camera/stream" + tokenQuery();
-  const cubeHost = h("div");
-  root.insertBefore(h("div", { class: "card", style: { marginTop: "12px" } }, h("h3", {}, "3D position (large moves, then fine-tune with jog)"), cubeHost), root.children[1]);
-  const unmountCube = mountCube(cubeHost);
 
   function renderStepBtns() {
     stepBtns.replaceChildren(...steps.map((s) => h("button", { class: "btn small" + (s === step ? " on" : ""), onclick: () => { step = s; renderStepBtns(); } }, s + " mm")));
@@ -123,5 +119,5 @@ export async function mount(root) {
   const unsub = store.on(renderPos), off = on("config_changed", (d) => { if (d.kind === "calibration" && model) loadModel(model.id); });
   renderStepBtns(); renderPos();
   try { await loadList(); } catch (e) { toast(e.message, "error", e.hint); }
-  return () => { unsub(); off(); unmountCube(); document.removeEventListener("keydown", onKey); img.src = ""; };
+  return () => { unsub(); off(); document.removeEventListener("keydown", onKey); img.src = ""; };
 }
