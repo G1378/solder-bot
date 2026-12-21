@@ -20,7 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def machine(port):
     d = parse_yaml_text((ROOT / "config/machine.yaml").read_text())
-    d["connection"]["port"] = port
+    d["connection"].update(port=port, driver="grbl")
+    d["homing"]["command"] = "$H"  # the shipped machine.yaml is set up for Marlin: use GRBL values here
+    d["outputs"] = {"iron_power": {"on": "M8", "off": "M9"}, "fume_fan": {"on": "M7", "off": "M9"}}
+    d["tension"]["axis"]["letter"] = "A"
     d["drill"]["enabled"] = True
     d["outputs"]["iron_power"]["enabled"] = True
     return MachineConfig.model_validate(d)

@@ -21,6 +21,7 @@ from .engine.planner import Plan, plan as build_plan
 from .engine.safety import IronIdleWatchdog, MoveContext, SafetyError, SafetyGuard
 from .motion.base import MotionController, MotionError
 from .motion.grbl import GrblController
+from .motion.marlin import MarlinController
 from .motion.simulator import SimulatorController
 from .settings import Settings
 from .storage.db import Database
@@ -134,6 +135,8 @@ class Station:
     def _make_controller(self) -> MotionController:
         if self.demo or self.machine.connection.driver == "simulator":
             return SimulatorController(self.machine, speed=self.settings.sim_speed)
+        if self.machine.connection.driver == "marlin":
+            return MarlinController(self.machine)
         return GrblController(self.machine)
 
     # ------------------------------------------------------------------ lifecycle
@@ -624,7 +627,7 @@ class Station:
                            "file_port": self.file_port, "resolved": getattr(self.controller, "port_in_use", None), "overridden": bool(self.local.get("port")),
                            "available_ports": self._ports()},
             "machine": self.controller.status().to_dict(),
-            "driver": "simulator" if isinstance(self.controller, SimulatorController) else "grbl",
+            "driver": "simulator" if isinstance(self.controller, SimulatorController) else self.machine.connection.driver,
             "demo": self.demo,
             "jog_locked": self.jog_locked,
             "job": self.runner.current(),

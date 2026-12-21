@@ -2,7 +2,8 @@
 
 Web-controlled 3-axis machine (repurposed Geeetech A10 frame) that desolders and resolders wires on headphone
 mainboards. Python 3.11+, FastAPI + WebSockets, GRBL 1.1 / FluidNC over USB serial, SQLite history, plain
-HTML/CSS/JS front-end (no npm, no build step). **Not a 3D printer setup**: no Marlin/Klipper/Moonraker, no heater, no extrusion.
+HTML/CSS/JS front-end (no npm, no build step). **The Geeetech A10 / GT2560 board runs Marlin** (`connection.driver: marlin`, see [docs/MARLIN_GT2560.md](docs/MARLIN_GT2560.md));
+`driver: grbl` is for GRBL/FluidNC boards only. The app never uses the heaters.
 
 > **Safety first.** A hot iron and moving axes. Do the first runs with the iron **removed or cold**, using
 > *Demo mode*, then *Dry run*. Pad coordinates in the two Sony files are **placeholders**: measure and calibrate before any hot run.

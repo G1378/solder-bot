@@ -106,12 +106,14 @@ def resolve_port(want: str) -> str:
         ports = list(list_ports.comports())
     except Exception as exc:
         raise MotionError(f"Cannot list serial ports: {exc}", "Run: pip install --force-reinstall pyserial")
-    cand = [p for p in ports if _USB_SERIAL_RE.search(f"{p.description} {p.hwid}")] or ports
+    cand = [p for p in ports if _USB_SERIAL_RE.search(f"{p.description} {p.hwid}")]
+    if not cand and not _is_windows():
+        cand = ports  # e.g. a Raspberry Pi on-board UART. On Windows this would pick the built-in COM1.
     if len(cand) == 1:
         log.info("Auto-detected serial port %s (%s)", cand[0].device, cand[0].description)
         return cand[0].device
     if not cand:
-        raise MotionError("No serial ports were detected" + (f" (configured name '{want}' is not valid on this OS)" if wrong_os else ""),
+        raise MotionError("No USB serial port was detected" + (f" (configured name '{want}' is not valid on this OS)" if wrong_os else ""),
                           "Plug in the board's USB cable and check Device Manager > Ports (COM & LPT); install the CH340/FTDI driver if the board is missing there")
     names = ", ".join(f"{p.device} ({p.description})" for p in cand)
     raise MotionError(f"Several serial ports found, cannot choose automatically: {names}",
@@ -230,6 +232,7 @@ class GrblController(MotionController):
         self._status_seq = 0
         self._reset_seq = 0
         self._last_status_line = ""
+        self._marlin_seen = False
         self.settings: dict[int, str] = {}
         self.port_in_use: Optional[str] = None
 
@@ -355,6 +358,9 @@ class GrblController(MotionController):
         while not self._banner.is_set():
             now = loop.time()
             if now > deadline:
+                if await self._is_marlin():
+                    raise MotionError(f"The board on {port} is running Marlin, but machine.yaml selects GRBL",
+                                      "Set connection.driver: marlin in config/machine.yaml, then restart the app")
                 raise MotionError(f"No answer from the board on {port} at {c.baud} baud",
                                   "Check the baud rate (GRBL default 115200), that GRBL/FluidNC firmware is flashed, "
                                   "the USB cable, and that no other program is using the port. "
@@ -374,6 +380,13 @@ class GrblController(MotionController):
         await self.read_settings()
         self._emit("connection", {"connected": True})
         log.info("Connected to %s", port)
+
+    async def _is_marlin(self) -> bool:
+        """Ask a board that ignored GRBL for M115, which only Marlin-style firmware answers by name."""
+        self._marlin_seen = False
+        self._write(b"\nM115\n")
+        await asyncio.sleep(1.0)
+        return self._marlin_seen
 
     def _cleanup_port(self) -> None:
         if self._stop_evt:
@@ -444,6 +457,8 @@ class GrblController(MotionController):
 
     # ------------------------------------------------------------ line handling
     def _on_line(self, line: str) -> None:
+        if "FIRMWARE_NAME:Marlin" in line:
+            self._marlin_seen = True
         if self._banner is not None and not self._banner.is_set() and (
                 line.startswith(("<", "ok", "error:", "ALARM:", "Grbl", "[MSG:", "[VER:", "$"))):
             self._banner.set()

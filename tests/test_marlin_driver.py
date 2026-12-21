@@ -58,6 +58,8 @@ class FakeMarlin:
             self._handle(raw.decode().strip())
 
     def _handle(self, line):
+        if not line:
+            return  # real Marlin ignores empty lines
         self.sent.append(line)
         if self.halted:
             return

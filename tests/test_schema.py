@@ -16,7 +16,7 @@ def load(name):
 
 def test_machine_yaml_valid_and_on_off_are_strings():
     m = MachineConfig.model_validate(load("machine.yaml"))
-    assert m.outputs["iron_power"].on == "M8" and m.outputs["fume_fan"].off == "M9"
+    assert m.outputs["iron_power"].on == "M42 P3 S255" and m.outputs["fume_fan"].off == "M107"
 
 
 @pytest.mark.parametrize("f", ["models/sony_wh-ch720n.yaml", "models/sony_wh-ch520.yaml", "models/_example_template.yaml"])

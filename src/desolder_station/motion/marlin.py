@@ -29,7 +29,7 @@ from typing import Optional
 from ..config.schema import MachineConfig
 from . import gcode
 from .base import AlarmError, ControllerDisconnected, MotionAborted, MotionError
-from .grbl import GrblController
+from .grbl import GrblController, resolve_port
 
 log = logging.getLogger(__name__)
 
@@ -82,8 +82,9 @@ class MarlinController(GrblController):
 
         c = self.machine.connection
         loop = asyncio.get_running_loop()
-        ser = await loop.run_in_executor(
-            None, lambda: serial.Serial(c.port, c.baud, timeout=0.1, write_timeout=2))
+        port = await loop.run_in_executor(None, resolve_port, c.port)
+        self.port_in_use = port
+        ser = await loop.run_in_executor(None, lambda: serial.Serial(port, c.baud, timeout=0.1, write_timeout=2))
         self._ser = ser
         self._stop_evt = threading.Event()
         self._banner = asyncio.Event()
@@ -129,7 +130,7 @@ class MarlinController(GrblController):
         if self._poll_task is None or self._poll_task.done():
             self._poll_task = asyncio.create_task(self._poll(), name="marlin-poll")
         self._emit("connection", {"connected": True})
-        log.info("Connected to %s (%s)", c.port, self.firmware or "unknown firmware")
+        log.info("Connected to %s (%s)", port, self.firmware or "unknown firmware")
 
     async def _reset_controller(self) -> None:
         """Reset the board by reopening the port (DTR), e.g. after M112. Homing is lost."""
@@ -139,16 +140,7 @@ class MarlinController(GrblController):
         self._cleanup_port()
         self._apply(state="disconnected", connected=False, homed=False)
         await asyncio.sleep(0.5)
-        try:
-            await self._open_and_init()
-        except Exception as exc:
-            self._cleanup_port()
-            self._apply(state="disconnected", connected=False, last_error=str(exc))
-            if self._want and self.machine.connection.reconnect:
-                self._start_reconnect()
-            if isinstance(exc, MotionError):
-                raise
-            raise MotionError(f"Could not reset the controller: {exc}", "Check the USB cable") from exc
+        await self.connect()  # same lock as the reconnect loop: only one opener of the port
 
     # ------------------------------------------------------------ line handling
     def _on_line(self, line: str) -> None:
@@ -403,6 +395,15 @@ class MarlinController(GrblController):
             return ["(stopped)"]
         lines = await self._send(line, timeout=30)
         return lines + ["ok"]
+
+    # ------------------------------------------------------------ drill (not available on Marlin yet)
+    def drill_lines(self, speed_pct: float, duration_s: float) -> list[str]:
+        raise MotionError("The drill is not supported with the Marlin driver yet",
+                          "The drill commands are GRBL/FluidNC only (M3/M5 and $J)")
+
+    async def drill_stop(self) -> None:
+        # Nothing can have been started. Never send M410 here: it would stop a running job.
+        self.drill_force_off()
 
     # ------------------------------------------------------------ tension helper
     def tension_lines(self, engage: bool) -> list[str]:

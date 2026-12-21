@@ -1,7 +1,7 @@
 """Serial diagnostics: python -m desolder_station.diagnose [PORT] [BAUD]
 
 Lists the serial ports, opens the given port (default: the one in config/machine.yaml or data/local.json),
-sends a GRBL soft reset and a status request and prints exactly what the board answers.
+probes for GRBL (soft reset + status) and Marlin (M115), and prints exactly what the board answers.
 """
 from __future__ import annotations
 
@@ -60,28 +60,41 @@ def main(argv: list[str] | None = None) -> int:
         print("-> 'Access is denied' / 'PermissionError' means another program (Arduino IDE, another copy of this app) holds the port.")
         print("-> 'could not open port' / 'FileNotFound' means the name is wrong. Detected: " + (", ".join(avail) or "none"))
         return 1
-    print("Port opened. Waiting 2.5 s for the board to boot, then sending soft reset (0x18) and '?' ...")
-    got = False
+    print("Port opened. Waiting 2.5 s for the board to boot, then probing for GRBL and Marlin ...")
     with ser:
         time.sleep(2.5)
         ser.reset_input_buffer()
         ser.write(b"\x18")
         time.sleep(1.0)
         ser.write(b"?")
+        time.sleep(0.5)
+        ser.write(b"\nM115\n")  # the leading newline flushes the GRBL bytes out of Marlin's buffer
         end = time.time() + 3.0
         buf = b""
         while time.time() < end:
             buf += ser.read(256)
-        text = buf.decode("ascii", "replace")
-        for line in text.replace("\r", "").split("\n"):
-            if line.strip():
-                print("  <", line)
-                got = got or line.startswith(("Grbl", "<", "[MSG", "ok"))
-    if got:
-        print("\nOK: a GRBL-style board answered. The app should connect with baud", baud)
-        return 0
-    print("\nNo GRBL-style answer. Try other baud rates (115200, 250000, 57600, 9600), re-flash GRBL, or try another cable/port.")
-    return 1
+    lines = [ln.strip() for ln in buf.decode("ascii", "replace").split("\n") if ln.strip()]
+    for line in lines:
+        print("  <", line)
+    if any("FIRMWARE_NAME:Marlin" in ln for ln in lines):
+        found = "marlin"
+    elif any(ln.startswith(("Grbl", "<", "[MSG")) for ln in lines):
+        found = "grbl"
+    else:
+        print("\nNo recognised answer. Check the 12 V supply and USB cable, and try baud 250000 (stock Geeetech firmware).")
+        return 1
+    print(f"\nThe board is running {found.upper()} at {baud} baud.")
+    try:
+        from .config.loader import ConfigStore
+        configured = ConfigStore(s.config_dir).machine.connection.driver  # type: ignore[arg-type]
+    except Exception as exc:
+        print(f"Could not read machine.yaml: {exc}")
+        return 1
+    if configured != found:
+        print(f"MISMATCH: machine.yaml says driver: {configured}. Change it to driver: {found} and restart the app.")
+        return 1
+    print(f"OK: machine.yaml also says driver: {found}.")
+    return 0
 
 
 if __name__ == "__main__":

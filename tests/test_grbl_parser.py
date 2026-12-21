@@ -85,10 +85,17 @@ def test_resolve_port_explicit_and_auto(monkeypatch):
     assert g.resolve_port("/dev/ttyUSB0") == "COM4"  # Linux name on Windows -> auto-detect
 
 
+def test_resolve_port_ignores_builtin_com1_when_board_is_unplugged(monkeypatch):
+    from desolder_station.motion.base import MotionError
+    g = _ports(monkeypatch, [_P("COM1", "Communications Port (COM1)", "ACPI\\PNP0501\\0")], True)
+    with pytest.raises(MotionError, match="No USB serial port"):
+        g.resolve_port("auto")
+
+
 def test_resolve_port_errors(monkeypatch):
     from desolder_station.motion.base import MotionError
     g = _ports(monkeypatch, [], True)
-    with pytest.raises(MotionError, match="No serial ports"):
+    with pytest.raises(MotionError, match="No USB serial port"):
         g.resolve_port("auto")
     g = _ports(monkeypatch, [_P("COM3", "USB Serial Device"), _P("COM4", "Arduino Uno")], True)
     with pytest.raises(MotionError, match="Several"):

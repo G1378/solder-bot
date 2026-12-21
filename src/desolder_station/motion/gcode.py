@@ -100,3 +100,48 @@ def circle_points(cx: float, cy: float, radius: float, segments: int = 16) -> li
 def arc_cw_full(radius: float, feed: float) -> str:
     """Full clockwise circle starting at the current point, centre at -radius in X (work coords)."""
     return f"G2 I{fmt(-radius)} J0 F{fmt(feed)}"
+
+
+# --------------------------------------------------------------------------- Marlin dialect
+# Marlin takes ONE command per line, has no G53 / G94 / $-commands, and needs G91 ... G90 around
+# a relative move. These builders are used by motion/marlin.py only.
+def marlin_init_modal() -> list[str]:
+    """Millimetres, absolute positioning (one command per line)."""
+    return ["G21", "G90"]
+
+
+def marlin_home(command: str = "G28") -> str:
+    """Use the configured command unless it is a GRBL '$' command, which Marlin does not know."""
+    cmd = (command or "").strip()
+    return "G28" if not cmd or cmd.startswith("$") else cmd
+
+
+def marlin_move_abs(x: float | None = None, y: float | None = None, z: float | None = None,
+                    feed: float | None = None, rapid: bool = False) -> str:
+    """Absolute move. After homing with no G92 / home offset, logical == machine coordinates."""
+    words = []
+    for letter, v in (("X", x), ("Y", y), ("Z", z)):
+        if v is not None:
+            words.append(f"{letter}{fmt(v)}")
+    if not words:
+        raise ValueError("move_abs needs at least one axis")
+    if rapid:
+        return "G0 " + " ".join(words)
+    if feed is None or feed <= 0:
+        raise ValueError("move_abs needs a positive feed")
+    return "G1 " + " ".join(words) + f" F{fmt(feed)}"
+
+
+def marlin_jog(axis: str, distance: float, feed: float) -> list[str]:
+    """Relative move as three lines: G91, move, G90 (the caller must always send the last one)."""
+    axis = axis.upper()
+    if axis not in ("X", "Y", "Z"):
+        raise ValueError(f"bad jog axis {axis!r}")
+    if feed <= 0:
+        raise ValueError("jog feed must be positive")
+    return ["G91", f"G1 {axis}{fmt(distance)} F{fmt(feed)}", "G90"]
+
+
+def marlin_axis_move(letter: str, position: float, feed: float) -> str:
+    """Absolute move of the spare axis (Marlin's E axis) used as a wire puller."""
+    return f"G1 {letter.upper()}{fmt(position)} F{fmt(feed)}"
