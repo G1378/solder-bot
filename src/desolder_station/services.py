@@ -95,7 +95,11 @@ class Station:
         self._require_no_job()
         old_port = self.machine.connection.port
         if port is not None:
-            self.local["port"] = port.strip()
+            if port.strip():
+                self.local["port"] = port.strip()
+            else:  # empty = clear the override and fall back to machine.yaml (default: auto-detect)
+                self.local.pop("port", None)
+                self.machine.connection.port = self.file_port
         if drill_enabled is not None:
             self.local["drill_enabled"] = drill_enabled
         if drill_mode is not None:
@@ -617,7 +621,7 @@ class Station:
                       "config_dir": str(self.settings.config_dir), "data_dir": str(self.settings.data_dir),
                       "features": ["drill", "axes-page", "local-settings"]},
             "connection": {"port": mc.connection.port, "baud": mc.connection.baud, "driver": mc.connection.driver,
-                           "file_port": self.file_port, "overridden": bool(self.local.get("port")),
+                           "file_port": self.file_port, "resolved": getattr(self.controller, "port_in_use", None), "overridden": bool(self.local.get("port")),
                            "available_ports": self._ports()},
             "machine": self.controller.status().to_dict(),
             "driver": "simulator" if isinstance(self.controller, SimulatorController) else "grbl",

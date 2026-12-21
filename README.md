@@ -147,7 +147,7 @@ journalctl -u desolder-station -f
 1. Hover the version badge in the top bar: it shows which copy of the code, config folder and data folder are *really* running. If the path is not the folder you just unzipped,
    you are running an old install (`pip install .` makes a frozen copy). Fix: `pip uninstall desolder-station`, then `pip install -e ".[dev]"` inside the new folder.
 2. Run `python -m desolder_station.diagnose COM4` (or `desolder-station --list-ports`). It lists ports, opens the port and prints what the board answers.
-3. Machine page -> pick the port in the list -> **Use port**. This is saved in `data/local.json`, so unzipping a new release over the old folder can no longer reset it to `/dev/ttyUSB0`.
+3. `connection.port` defaults to `auto` (detects the single USB serial port; a Linux name like `/dev/ttyUSB0` on Windows is ignored and auto-detected). To choose a port, use the Machine page: pick it in the list or type `COM4` -> **Use port**; **Auto-detect** clears the override. This is saved in `data/local.json`, so unzipping a new release over the old folder can no longer reset it to `/dev/ttyUSB0`.
 4. `Access is denied` / "busy": only one program can open a COM port. Close the Arduino IDE / serial monitor and any other copy of this app (Task Manager -> python.exe), re-plug the USB cable, press Connect.
 5. "No answer from the board": check the baud rate (115200), that GRBL is flashed, the USB cable and the CH340/FTDI driver. Real boards reset on open and take ~2 s; the app waits up to 12 s.
 6. The Machine page shows the last connection error in plain words with a suggested fix.

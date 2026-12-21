@@ -2,7 +2,7 @@
 # machine coordinates in mm after homing.
 connection:
   driver: grbl            # grbl | simulator   (FluidNC also uses "grbl")
-  port: /dev/ttyUSB0      # or /dev/ttyACM0, COM3
+  port: auto              # auto-detect the USB serial port, or set e.g. COM4 (Windows) / /dev/ttyUSB0 (Linux)
   baud: 115200
   reconnect: true
 axes:

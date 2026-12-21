@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import sys
 import threading
 import time
 from typing import Any, Optional
@@ -84,6 +85,37 @@ ALARM_HINTS: dict[int, str] = {
     8: "Increase $27 (pull-off) or check endstop wiring/noise.",
     9: "Check endstop wiring, $27 and homing direction mask $23, then retry.",
 }
+
+
+def _is_windows() -> bool:
+    return sys.platform.startswith("win")
+
+
+_USB_SERIAL_RE = re.compile(r"arduino|ch340|ch341|ftdi|cp210|usb[- ]?serial|usb serial|acm|usb", re.I)
+
+
+def resolve_port(want: str) -> str:
+    """Return the real port name. 'auto', empty, or a name from the wrong OS (e.g. /dev/ttyUSB0 on Windows)
+    triggers auto-detection of the single (preferably USB-serial) port."""
+    want = (want or "").strip()
+    wrong_os = (_is_windows() and want.startswith("/dev/")) or (not _is_windows() and want.upper().startswith("COM"))
+    if want and want.lower() != "auto" and not wrong_os:
+        return want
+    try:
+        from serial.tools import list_ports
+        ports = list(list_ports.comports())
+    except Exception as exc:
+        raise MotionError(f"Cannot list serial ports: {exc}", "Run: pip install --force-reinstall pyserial")
+    cand = [p for p in ports if _USB_SERIAL_RE.search(f"{p.description} {p.hwid}")] or ports
+    if len(cand) == 1:
+        log.info("Auto-detected serial port %s (%s)", cand[0].device, cand[0].description)
+        return cand[0].device
+    if not cand:
+        raise MotionError("No serial ports were detected" + (f" (configured name '{want}' is not valid on this OS)" if wrong_os else ""),
+                          "Plug in the board's USB cable and check Device Manager > Ports (COM & LPT); install the CH340/FTDI driver if the board is missing there")
+    names = ", ".join(f"{p.device} ({p.description})" for p in cand)
+    raise MotionError(f"Several serial ports found, cannot choose automatically: {names}",
+                      "Choose the port on the Machine page and press Use port")
 
 
 def error_text(code: int) -> str:
@@ -199,6 +231,7 @@ class GrblController(MotionController):
         self._reset_seq = 0
         self._last_status_line = ""
         self.settings: dict[int, str] = {}
+        self.port_in_use: Optional[str] = None
 
     # ------------------------------------------------------------ serial plumbing
     def _write(self, data: bytes) -> None:
@@ -246,7 +279,7 @@ class GrblController(MotionController):
         """Translate low-level failures into a message + suggested fix."""
         if isinstance(exc, MotionError):
             return exc
-        port = self.machine.connection.port
+        port = self.port_in_use or self.machine.connection.port
         text = str(exc)
         low = text.lower()
         avail = self.available_ports()
@@ -302,8 +335,9 @@ class GrblController(MotionController):
 
         c = self.machine.connection
         loop = asyncio.get_running_loop()
-        ser = await loop.run_in_executor(
-            None, lambda: serial.Serial(c.port.strip(), c.baud, timeout=0.1, write_timeout=2))
+        port = await loop.run_in_executor(None, resolve_port, c.port)
+        self.port_in_use = port
+        ser = await loop.run_in_executor(None, lambda: serial.Serial(port, c.baud, timeout=0.1, write_timeout=2))
         try:
             ser.reset_input_buffer()
         except Exception:
@@ -321,10 +355,10 @@ class GrblController(MotionController):
         while not self._banner.is_set():
             now = loop.time()
             if now > deadline:
-                raise MotionError(f"No answer from the board on {c.port} at {c.baud} baud",
+                raise MotionError(f"No answer from the board on {port} at {c.baud} baud",
                                   "Check the baud rate (GRBL default 115200), that GRBL/FluidNC firmware is flashed, "
                                   "the USB cable, and that no other program is using the port. "
-                                  "Run: python -m desolder_station.diagnose " + c.port)
+                                  "Run: python -m desolder_station.diagnose " + port)
             if now >= next_reset:
                 self._write_rt(b"\x18")
                 next_reset = now + 1.5
@@ -339,7 +373,7 @@ class GrblController(MotionController):
         await self._fresh_status()
         await self.read_settings()
         self._emit("connection", {"connected": True})
-        log.info("Connected to %s", c.port)
+        log.info("Connected to %s", port)
 
     def _cleanup_port(self) -> None:
         if self._stop_evt:

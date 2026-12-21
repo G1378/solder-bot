@@ -63,3 +63,35 @@ def test_gcode_builders():
 def test_circle_points_closed():
     pts = gcode.circle_points(10, 10, 0.25, 16)
     assert len(pts) == 16 and abs(pts[-1][0] - 10.25) < 1e-9 and abs(pts[-1][1] - 10) < 1e-9
+
+
+class _P:
+    def __init__(self, dev, desc, hwid=""):
+        self.device, self.description, self.hwid = dev, desc, hwid
+
+
+def _ports(monkeypatch, plist, windows):
+    import serial.tools.list_ports as lp
+    from desolder_station.motion import grbl
+    monkeypatch.setattr(lp, "comports", lambda: plist)
+    monkeypatch.setattr(grbl, "_is_windows", lambda: windows)
+    return grbl
+
+
+def test_resolve_port_explicit_and_auto(monkeypatch):
+    g = _ports(monkeypatch, [_P("COM3", "Intel Serial over LAN"), _P("COM4", "USB-SERIAL CH340 (COM4)")], True)
+    assert g.resolve_port("COM7") == "COM7"
+    assert g.resolve_port("auto") == "COM4"
+    assert g.resolve_port("/dev/ttyUSB0") == "COM4"  # Linux name on Windows -> auto-detect
+
+
+def test_resolve_port_errors(monkeypatch):
+    from desolder_station.motion.base import MotionError
+    g = _ports(monkeypatch, [], True)
+    with pytest.raises(MotionError, match="No serial ports"):
+        g.resolve_port("auto")
+    g = _ports(monkeypatch, [_P("COM3", "USB Serial Device"), _P("COM4", "Arduino Uno")], True)
+    with pytest.raises(MotionError, match="Several"):
+        g.resolve_port("")
+    g = _ports(monkeypatch, [_P("/dev/ttyACM0", "Arduino Uno")], False)
+    assert g.resolve_port("COM4") == "/dev/ttyACM0"

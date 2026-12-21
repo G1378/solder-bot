@@ -45,6 +45,13 @@ def main(argv: list[str] | None = None) -> int:
             port = ConfigStore(s.config_dir).machine.connection.port  # type: ignore[arg-type]
     print("Serial ports found:")
     avail = list_ports()
+    from .motion.grbl import resolve_port
+    from .motion.base import MotionError
+    try:
+        port = resolve_port(port)
+    except MotionError as exc:
+        print(f"Port problem: {exc.message}\n -> {exc.hint}")
+        return 1
     print(f"\nOpening {port} at {baud} baud ...")
     try:
         ser = serial.Serial(port, baud, timeout=0.2, write_timeout=2)

@@ -4,7 +4,7 @@ import { h, store, toast, confirmDialog } from "../ui.js";
 
 export async function mount(root) {
   let yamlText = "", history = [], hIdx = -1, editSettings = false, settings = {};
-  const status = h("div", { class: "big" }), portSel = h("select"), errBox = h("div", { class: "errlist" });
+  const status = h("div", { class: "big" }), portSel = h("select"), portIn = h("input", { placeholder: "or type, e.g. COM4", style: { width: "150px" } }), errBox = h("div", { class: "errlist" });
   const outBox = h("div", { class: "row" }), consoleOut = h("div", { class: "logbox mono", style: { maxHeight: "260px" } });
   const consoleIn = h("input", { placeholder: "G-code or $ command, Enter to send", style: { flex: 1 }, onkeydown: consoleKey });
   const consoleSend = h("button", { class: "btn primary", onclick: sendConsole }, "Send");
@@ -27,7 +27,7 @@ export async function mount(root) {
 
   root.append(h("div", { class: "grid cols2" },
     h("div", { class: "card" }, h("h3", {}, "Connection"), status, connInfo,
-      h("div", { class: "row" }, h("label", {}, "Serial port", portSel), b("Use port", "", usePort), b("Refresh ports", "", loadPorts)),
+      h("div", { class: "row" }, h("label", {}, "Serial port (detected)", portSel), h("label", {}, "Manual", portIn), b("Use port", "primary", usePort), b("Auto-detect", "", async () => { portIn.value = ""; await safe(() => post("/api/local-settings", { port: "" }), "Auto-detect on"); }), b("Refresh ports", "", loadPorts)),
       h("div", { class: "row" }, b("Connect", "primary", () => safe(() => post("/api/connection/connect"), "Connected")), b("Disconnect", "", () => safe(() => post("/api/connection/disconnect"))),
         b("Reconnect", "", async () => { await safe(() => post("/api/connection/disconnect")); await safe(() => post("/api/connection/connect"), "Connected"); })),
       h("div", { class: "row" }, b("Home", "primary", () => safe(() => post("/api/motion/home"), "Homed")), b("Unlock ($X)", "", () => safe(() => post("/api/motion/unlock"), "Unlocked")),
@@ -67,7 +67,7 @@ export async function mount(root) {
     dEnable.classList.toggle("hidden", !!dr.enabled);
     if (dr.mode) dMode.value = dr.mode;
     const cn = s.connection || {}, bl = s.build || {};
-    connInfo.textContent = `Port ${cn.port || "-"} @ ${cn.baud || "-"} baud` + (cn.overridden ? ` (saved override; machine.yaml says ${cn.file_port})` : "")
+    connInfo.textContent = `Port ${cn.port || "-"}${cn.resolved && cn.resolved !== cn.port ? " -> using " + cn.resolved : ""} @ ${cn.baud || "-"} baud` + (cn.overridden ? ` (saved override; machine.yaml says ${cn.file_port})` : "")
       + (m.connected ? "" : m.last_error ? `  |  LAST ERROR: ${m.last_error}` : "");
     buildInfo.textContent = `Build v${bl.version || "?"} | code: ${bl.package_path || "?"} | config: ${bl.config_dir || "?"}`;
     dStatus.textContent = !dr.enabled ? "Drill disabled" : m.drill_on ? `SPINNING at ${m.drill_speed || 0}%` : "Stopped";
@@ -81,11 +81,13 @@ export async function mount(root) {
     const cfg = store.s.snap?.connection?.port || (await api("/api/machine")).config.connection.port;
     const cfg0 = store.s.snap?.connection?.port;
     const opts = ports.map((p) => h("option", { value: p.device, selected: p.device === cfg }, `${p.device} ${p.description || ""}`));
-    if (!ports.some((p) => p.device === cfg)) opts.unshift(h("option", { value: cfg, selected: true }, cfg + " (configured, not detected)"));
+    opts.unshift(h("option", { value: "" }, ports.length ? "(choose a port)" : "(no serial ports detected - plug in the board / install the CH340 driver)"));
     portSel.replaceChildren(...opts);
   }
   async function usePort() {
-    await safe(() => post("/api/local-settings", { port: portSel.value }), "Port saved (data/local.json); reconnecting");
+    const v = (portIn.value || portSel.value).trim();
+    if (!v) return toast("Choose a detected port or type one (e.g. COM4) first", "warn");
+    await safe(() => post("/api/local-settings", { port: v }), `Port ${v} saved (data/local.json); reconnecting`);
   }
   async function loadYaml() { yamlText = (await api("/api/machine")).yaml; ta.value = yamlText; errBox.replaceChildren(); store.set({ dirty: false }); }
   async function saveYaml() {
