@@ -699,3 +699,5 @@
 2026-12-21 11:31:30,852 WARNING desolder_station.services: [controller] Disconnected: Port COM4 was not found (could not open port 'COM4': FileNotFoundError(2, 'The system cannot find the file specified.', None, 2)).
 2026-12-21 11:31:45,873 WARNING desolder_station.motion.grbl: Reconnect failed: Port COM4 was not found (could not open port 'COM4': FileNotFoundError(2, 'The system cannot find the file specified.', None, 2)).
 2026-12-21 11:31:45,873 WARNING desolder_station.services: [controller] Disconnected: Port COM4 was not found (could not open port 'COM4': FileNotFoundError(2, 'The system cannot find the file specified.', None, 2)).
+2026-12-21 11:32:00,893 WARNING desolder_station.motion.grbl: Reconnect failed: Port COM4 was not found (could not open port 'COM4': FileNotFoundError(2, 'The system cannot find the file specified.', None, 2)).
+2026-12-21 11:32:00,893 WARNING desolder_station.services: [controller] Disconnected: Port COM4 was not found (could not open port 'COM4': FileNotFoundError(2, 'The system cannot find the file specified.', None, 2)).
