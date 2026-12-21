@@ -276,3 +276,74 @@
 2026-12-20 22:18:21,888 INFO    desolder_station.services: [calibration] Origin set to X0.000 Y0.000 Z12.000
 2026-12-20 22:18:33,322 ERROR   desolder_station.motion.grbl: Controller disconnected: Serial error: GetOverlappedResult failed (PermissionError(13, 'Access is denied.', None, 5))
 2026-12-20 22:18:33,323 WARNING desolder_station.services: [controller] Disconnected: Serial error: GetOverlappedResult failed (PermissionError(13, 'Access is denied.', None, 5))
+2026-12-21 09:59:29,693 INFO    desolder_station.camera.stream: opencv-python-headless is not installed (pip install '.[camera]')
+2026-12-21 09:59:30,924 INFO    desolder_station.services: [controller] echo: External Reset
+2026-12-21 09:59:30,939 INFO    desolder_station.services: [controller] echo: Last Updated: 2017-12-25 12:00 | Author: solder-bot (Geeetech A10 base)
+2026-12-21 09:59:30,952 INFO    desolder_station.services: [controller] echo:Compiled: Dec 20 2026
+2026-12-21 09:59:30,964 INFO    desolder_station.services: [controller] echo: Free Memory: 3161  PlannerBufferBytes: 1232
+2026-12-21 09:59:30,982 INFO    desolder_station.services: [controller] echo:V11 stored settings retrieved (614 bytes; crc 34177)
+2026-12-21 09:59:31,026 INFO    desolder_station.services: [controller] echo:poweroff stored settings retrieved (44 bytes; crc 12003)
+2026-12-21 09:59:31,051 INFO    desolder_station.services: [controller] echo:  G21    ; Units in mm
+2026-12-21 09:59:31,068 INFO    desolder_station.services: [controller] echo:  M149 C ; Units in Celsius
+2026-12-21 09:59:31,082 INFO    desolder_station.services: [controller] echo:Filament settings: Disabled
+2026-12-21 09:59:31,097 INFO    desolder_station.services: [controller] echo:  M200 D1.75
+2026-12-21 09:59:31,110 INFO    desolder_station.services: [controller] echo:  M200 D0
+2026-12-21 09:59:31,123 INFO    desolder_station.services: [controller] echo:Steps per unit:
+2026-12-21 09:59:31,137 INFO    desolder_station.services: [controller] echo:  M92 X80.30 Y80.30 Z400.00 E93.00
+2026-12-21 09:59:31,150 INFO    desolder_station.services: [controller] echo:Maximum feedrates (units/s):
+2026-12-21 09:59:31,163 INFO    desolder_station.services: [controller] echo:  M203 X300.00 Y300.00 Z20.00 E25.00
+2026-12-21 09:59:31,178 INFO    desolder_station.services: [controller] echo:Maximum Acceleration (units/s2):
+2026-12-21 09:59:31,195 INFO    desolder_station.services: [controller] echo:  M201 X3000 Y3000 Z50 E3000
+2026-12-21 09:59:31,209 INFO    desolder_station.services: [controller] echo:Acceleration (units/s2): P<print_accel> R<retract_accel> T<travel_accel>
+2026-12-21 09:59:31,223 INFO    desolder_station.services: [controller] echo:  M204 P1000.00 R2000.00 T1000.00
+2026-12-21 09:59:31,238 INFO    desolder_station.services: [controller] echo:Advanced: S<min_feedrate> T<min_travel_feedrate> B<min_segment_time_us> X<max_xy_jerk> Z<max_z_jerk> E<max_e_jerk>
+2026-12-21 09:59:31,252 INFO    desolder_station.services: [controller] echo:  M205 S0.00 T0.00 B20000 X20.00 Y20.00 Z0.40 E5.00
+2026-12-21 09:59:31,265 INFO    desolder_station.services: [controller] echo:Material heatup parameters:
+2026-12-21 09:59:31,279 INFO    desolder_station.services: [controller] echo:  M145 S0 H190 B60 F0
+2026-12-21 09:59:31,291 INFO    desolder_station.services: [controller] echo:  M145 S1 H240 B90 F0
+2026-12-21 09:59:31,304 INFO    desolder_station.services: [controller] echo:PID settings:
+2026-12-21 09:59:31,317 INFO    desolder_station.services: [controller] echo:  M301 P25.22 I2.68 D59.39
+2026-12-21 09:59:31,330 INFO    desolder_station.services: [controller] echo:  M304 P182.46 I35.92 D231.70
+2026-12-21 09:59:33,586 INFO    desolder_station.motion.marlin: Connected to COM4 (Marlin 1.1.8 (Github))
+2026-12-21 09:59:33,587 INFO    desolder_station.services: [controller] Connected
+2026-12-21 09:59:38,024 INFO    desolder_station.services: [controller] echo:SD init fail
+2026-12-21 10:00:53,269 INFO    desolder_station.services: [job] Job started: model=sony_wh-ch520 mode=auto pads=['BAT_POS', 'BAT_NEG', 'SPK_R_POS', 'SPK_R_NEG']
+2026-12-21 10:02:05,503 WARNING desolder_station.services: [operator] Aborted by operator
+2026-12-21 10:02:23,128 ERROR   desolder_station.services: [operator] E-STOP pressed (software latency 0.3 ms)
+2026-12-21 10:02:30,055 ERROR   desolder_station.motion.grbl: Controller disconnected: Serial error: GetOverlappedResult failed (PermissionError(13, 'Access is denied.', None, 5))
+2026-12-21 10:02:30,080 WARNING desolder_station.services: [job] Job aborted: Aborted by operator; controller state 'alarm': cannot lift Z
+2026-12-21 10:02:30,096 WARNING desolder_station.services: [controller] Disconnected: Serial error: GetOverlappedResult failed (PermissionError(13, 'Access is denied.', None, 5))
+2026-12-21 10:02:32,237 INFO    desolder_station.services: [controller] echo:PowerUp
+2026-12-21 10:02:32,251 INFO    desolder_station.services: [controller] echo: Last Updated: 2017-12-25 12:00 | Author: solder-bot (Geeetech A10 base)
+2026-12-21 10:02:32,265 INFO    desolder_station.services: [controller] echo:Compiled: Dec 20 2026
+2026-12-21 10:02:32,278 INFO    desolder_station.services: [controller] echo: Free Memory: 3161  PlannerBufferBytes: 1232
+2026-12-21 10:02:32,290 INFO    desolder_station.services: [controller] echo:V11 stored settings retrieved (614 bytes; crc 34177)
+2026-12-21 10:02:32,302 INFO    desolder_station.services: [controller] echo:poweroff stored settings retrieved (44 bytes; crc 12003)
+2026-12-21 10:02:32,315 INFO    desolder_station.services: [controller] echo:  G21    ; Units in mm
+2026-12-21 10:02:32,328 INFO    desolder_station.services: [controller] echo:  M149 C ; Units in Celsius
+2026-12-21 10:02:32,341 INFO    desolder_station.services: [controller] echo:Filament settings: Disabled
+2026-12-21 10:02:32,353 INFO    desolder_station.services: [controller] echo:  M200 D1.75
+2026-12-21 10:02:32,366 INFO    desolder_station.services: [controller] echo:  M200 D0
+2026-12-21 10:02:32,378 INFO    desolder_station.services: [controller] echo:Steps per unit:
+2026-12-21 10:02:32,390 INFO    desolder_station.services: [controller] echo:  M92 X80.30 Y80.30 Z400.00 E93.00
+2026-12-21 10:02:32,401 INFO    desolder_station.services: [controller] echo:Maximum feedrates (units/s):
+2026-12-21 10:02:32,414 INFO    desolder_station.services: [controller] echo:  M203 X300.00 Y300.00 Z20.00 E25.00
+2026-12-21 10:02:32,425 INFO    desolder_station.services: [controller] echo:Maximum Acceleration (units/s2):
+2026-12-21 10:02:32,437 INFO    desolder_station.services: [controller] echo:  M201 X3000 Y3000 Z50 E3000
+2026-12-21 10:02:32,449 INFO    desolder_station.services: [controller] echo:Acceleration (units/s2): P<print_accel> R<retract_accel> T<travel_accel>
+2026-12-21 10:02:32,461 INFO    desolder_station.services: [controller] echo:  M204 P1000.00 R2000.00 T1000.00
+2026-12-21 10:02:32,474 INFO    desolder_station.services: [controller] echo:Advanced: S<min_feedrate> T<min_travel_feedrate> B<min_segment_time_us> X<max_xy_jerk> Z<max_z_jerk> E<max_e_jerk>
+2026-12-21 10:02:32,486 INFO    desolder_station.services: [controller] echo:  M205 S0.00 T0.00 B20000 X20.00 Y20.00 Z0.40 E5.00
+2026-12-21 10:02:32,500 INFO    desolder_station.services: [controller] echo:Material heatup parameters:
+2026-12-21 10:02:32,513 INFO    desolder_station.services: [controller] echo:  M145 S0 H190 B60 F0
+2026-12-21 10:02:32,526 INFO    desolder_station.services: [controller] echo:  M145 S1 H240 B90 F0
+2026-12-21 10:02:32,539 INFO    desolder_station.services: [controller] echo:PID settings:
+2026-12-21 10:02:32,552 INFO    desolder_station.services: [controller] echo:  M301 P25.22 I2.68 D59.39
+2026-12-21 10:02:32,564 INFO    desolder_station.services: [controller] echo:  M304 P182.46 I35.92 D231.70
+2026-12-21 10:02:34,898 INFO    desolder_station.motion.marlin: Connected to COM4 (Marlin 1.1.8 (Github))
+2026-12-21 10:02:34,899 INFO    desolder_station.services: [controller] Connected
+2026-12-21 10:02:35,064 INFO    desolder_station.services: [operator] Unlocked
+2026-12-21 10:02:42,157 INFO    desolder_station.services: [controller] echo:SD init fail
+2026-12-21 10:06:34,923 INFO    desolder_station.services: [config] Configuration reloaded (sony_wh-ch520.yaml, sony_wh-ch720n.yaml, _example_template.yaml)
+2026-12-21 10:06:46,075 ERROR   desolder_station.config.loader: Hot reload kept previous machine config: machine.yaml is invalid [{'loc': 'drill', 'msg': 'Extra inputs are not permitted'}]
+2026-12-21 10:06:46,077 INFO    desolder_station.services: [config] Configuration reloaded (machine.yaml)
